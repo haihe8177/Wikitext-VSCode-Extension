@@ -1,8 +1,8 @@
 {
-  "name": "wikitext-bwiki",
-  "displayName": "Wikitext for BWiki",
+  "name": "bwiki-wikitext",
+  "displayName": "BWiki Wikitext",
   "description": "Wikitext editing support for BWiki (wiki.biligame.com) with SESSDATA sign-in, sub-site switching, session keep-alive and WikiParser Language Server integration. Installs alongside the original Wikitext extension without ID, command or setting conflicts.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "haihe8177",
   "license": "SEE LICENSE IN LICENSE.txt",
   "author": {

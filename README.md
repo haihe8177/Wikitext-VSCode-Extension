@@ -1,9 +1,9 @@
-# Wikitext for BWiki（VS Code 扩展）
+# BWiki Wikitext（VS Code 扩展）
 
-<img src="media/wikitext-bwiki-icon.png" alt="Wikitext for BWiki" width="128" align="right">
+<img src="media/wikitext-bwiki-icon.png" alt="BWiki Wikitext" width="128" align="right">
 
-[![VS Marketplace](https://vsmarketplacebadges.dev/version-short/haihe8177.wikitext-bwiki.webp?color=blueviolet&logo=visual-studio-code)](https://marketplace.visualstudio.com/items?itemName=haihe8177.wikitext-bwiki)
-[![Open VSX](https://img.shields.io/open-vsx/v/haihe8177/wikitext-bwiki?color=purple&label=Open%20VSX)](https://open-vsx.org/extension/haihe8177/wikitext-bwiki)
+[![VS Marketplace](https://vsmarketplacebadges.dev/version-short/haihe8177.bwiki-wikitext.webp?color=blueviolet&logo=visual-studio-code)](https://marketplace.visualstudio.com/items?itemName=haihe8177.bwiki-wikitext)
+[![Open VSX](https://img.shields.io/open-vsx/v/haihe8177/bwiki-wikitext?color=purple&label=Open%20VSX)](https://open-vsx.org/extension/haihe8177/bwiki-wikitext)
 [![GitHub](https://img.shields.io/badge/GitHub-bwiki-lightgray)](https://github.com/haihe8177/Wikitext-VSCode-Extension/tree/bwiki)
 
 这是基于 [Wikitext for VS Code](https://github.com/Frederisk/Wikitext-VSCode-Extension) 的 **BWiki 专用分支**，面向 [BWiki（wiki.biligame.com）](https://wiki.biligame.com) 的编辑者。
@@ -22,7 +22,7 @@
 
 | 项目 | 主扩展 | 本扩展 |
 | --- | --- | --- |
-| 扩展 ID | `RoweWilsonFrederiskHolme.wikitext` | `haihe8177.wikitext-bwiki` |
+| 扩展 ID | `RoweWilsonFrederiskHolme.wikitext` | `haihe8177.bwiki-wikitext` |
 | 命令前缀 | `wikitext.*` | `bwiki.*` |
 | 设置前缀 | `wikitext.*` | `bwiki.*` |
 | 页面视图类型 | `pageViewer` / `previewer` | `bwikiPageViewer` / `bwikiPreviewer` |
@@ -139,8 +139,8 @@
 扩展注册了以下 URI 处理器，方便从浏览器或脚本直接打开页面：
 
 ```text
-vscode://haihe8177.wikitext-bwiki/PullPage?Title=首页&Site=arknights
-vscode://haihe8177.wikitext-bwiki/ViewPage?Page=首页&Site=arknights
+vscode://haihe8177.bwiki-wikitext/PullPage?Title=首页&Site=arknights
+vscode://haihe8177.bwiki-wikitext/ViewPage?Page=首页&Site=arknights
 ```
 
 `Site` 为空时使用当前子站；带 `Site` 时会立即切换并持久化当前子站，状态栏、PAGE_INFO 与后续命令都会使用该子站。浏览器 Gadget 传入的 `SiteHost`、`APIPath`、`ArticlePath` 或完整 `PageURL` 也会被用来推断子站，因此旧版 Gadget 的链接同样可以自动切换。
@@ -155,10 +155,10 @@ VS Code 按 `vscode://<extension-id>` 的 authority 路由，第三方扩展**�
 2. 通过本扩展的 `/Open` 转发，旧 URI 需要 URL 编码：
 
 ```text
-vscode://haihe8177.wikitext-bwiki/Open?uri=vscode%3A%2F%2Frowewilsonfrederiskholme.wikitext%2FPullPage%3FTitle%3D%E9%A6%96%E9%A1%B5%26Site%3Darknights
+vscode://haihe8177.bwiki-wikitext/Open?uri=vscode%3A%2F%2Frowewilsonfrederiskholme.wikitext%2FPullPage%3FTitle%3D%E9%A6%96%E9%A1%B5%26Site%3Darknights
 ```
 
-兼容层只接受 BWiki 链接：需要包含 `Site`，或 `SiteHost`/`PageURL` 指向 `wiki.biligame.com`；其他 WIKI 的旧链接会被拒绝。若脚本仍直接生成旧 authority，请把 authority 改为 `haihe8177.wikitext-bwiki`，或改用上面的转发形式。
+兼容层只接受 BWiki 链接：需要包含 `Site`，或 `SiteHost`/`PageURL` 指向 `wiki.biligame.com`；其他 WIKI 的旧链接会被拒绝。若脚本仍直接生成旧 authority，请把 authority 改为 `haihe8177.bwiki-wikitext`，或改用上面的转发形式。
 
 ## 开发与发布
 
@@ -179,7 +179,7 @@ yarn package
 
 发布标签使用 `bwiki-v*`，不会与主分支的 `v*` 发布流程混用。
 
-> 发布前请确认 `package.json` 中的 `publisher` 和 `name` 属于你的 Marketplace 账号。本分支默认使用 `haihe8177.wikitext-bwiki`；如果以其他账号发布，请同时更新 README 中的扩展 ID 和 URI 示例。
+> 发布前请确认 `package.json` 中的 `publisher` 和 `name` 属于你的 Marketplace 账号。本分支默认使用 `haihe8177.bwiki-wikitext`；如果以其他账号发布，请同时更新 README 中的扩展 ID 和 URI 示例。
 
 ## 致谢与许可
 

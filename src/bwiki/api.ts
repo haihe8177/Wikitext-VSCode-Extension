@@ -74,7 +74,7 @@ export interface BWikiClientOptions {
 }
 
 export const BWIKI_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-    + '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 WikitextForBWiki/0.1.0';
+    + '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 WikitextForBWiki/0.1.1';
 
 export const BWIKI_DEFAULT_REQUEST_INTERVAL_MS = 1000;
 export const BWIKI_DEFAULT_TIMEOUT_MS = 30000;

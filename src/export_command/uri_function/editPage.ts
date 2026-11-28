@@ -13,7 +13,7 @@ import { getPageCode } from '../wikimedia_function/page';
 import { parseArgs } from './uri';
 
 export async function editPage(query: string): Promise<void> {
-    // vscode-insiders://haihe8177.wikitext-bwiki/PullPage?Title=1&Site=arknights
+    // vscode-insiders://haihe8177.bwiki-wikitext/PullPage?Title=1&Site=arknights
     const pars: Record<string, string> = parseArgs(query);
 
     const title: string | undefined = pars['Title'];

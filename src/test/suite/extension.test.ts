@@ -360,7 +360,7 @@ suite('BWiki API Client TestSuite', () => {    test('Detects an EdgeOne block', 
 import * as vscode from 'vscode';
 suite('BWiki Extension Activation TestSuite', () => {
     test('Activates and registers the bwiki commands', async () => {
-        const extension = vscode.extensions.getExtension('haihe8177.wikitext-bwiki');
+        const extension = vscode.extensions.getExtension('haihe8177.bwiki-wikitext');
         assert.ok(extension, 'The BWiki extension should be discoverable.');
         await extension.activate();
         assert.strictEqual(extension.isActive, true);

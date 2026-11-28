@@ -10,7 +10,7 @@ import { viewPage } from './viewPage';
 import { writeLine } from './writeLine';
 
 export function baseUriProcess(uri: vscode.Uri): void {
-    // vscode://haihe8177.wikitext-bwiki/WriteLine?你好，世界！
+    // vscode://haihe8177.bwiki-wikitext/WriteLine?你好，世界！
     //
     // VS Code normally routes vscode://<authority> to the extension whose id is
     // the authority, so the original Wikitext authority is handled here only if
@@ -48,7 +48,7 @@ export function baseUriProcess(uri: vscode.Uri): void {
  * Compatibility entry point for old Wikitext URIs. The URI must be passed with
  * its `uri` (or `url`) query parameter URL-encoded, for example:
  *
- * vscode://haihe8177.wikitext-bwiki/Open?uri=vscode%3A%2F%2Frowewilsonfrederiskholme.wikitext%2FPullPage%3FTitle%3D...
+ * vscode://haihe8177.bwiki-wikitext/Open?uri=vscode%3A%2F%2Frowewilsonfrederiskholme.wikitext%2FPullPage%3FTitle%3D...
  */
 export function openLegacyUri(query: string): void {
     const parameters = parseArgs(query);
