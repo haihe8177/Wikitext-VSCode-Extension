@@ -1,26 +1,34 @@
 {
-  "name": "wikitext",
-  "displayName": "Wikitext",
-  "description": "Wikitext is a document written in a wiki markup language. This extension provides functional support for the Wikitext language with MediaWiki such as Wikipedia.",
-  "version": "4.0.6",
-  "publisher": "RoweWilsonFrederiskHolme",
+  "name": "wikitext-bwiki",
+  "displayName": "Wikitext for BWiki",
+  "description": "Wikitext editing support for BWiki (wiki.biligame.com) with SESSDATA sign-in, sub-site switching, session keep-alive and WikiParser Language Server integration. Installs alongside the original Wikitext extension without ID, command or setting conflicts.",
+  "version": "0.1.0",
+  "publisher": "haihe8177",
   "license": "SEE LICENSE IN LICENSE.txt",
   "author": {
-    "name": "Rowe Wilson Frederisk Holme",
-    "email": "frederisk@outlook.com",
-    "url": "https://twitter.com/rwfholme"
+    "name": "haihe8177",
+    "email": "yyy51306@gmail.com",
+    "url": "https://github.com/haihe8177"
   },
-  "homepage": "https://github.com/Frederisk/Wikitext-VSCode-Extension/blob/master/README.md",
-  "icon": "media/wikitext-icon.png",
+  "homepage": "https://github.com/haihe8177/Wikitext-VSCode-Extension/blob/bwiki/README.md",
+  "icon": "media/wikitext-bwiki-icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Frederisk/Wikitext-VSCode-Extension.git"
+    "url": "https://github.com/haihe8177/Wikitext-VSCode-Extension.git"
   },
   "bugs": {
-    "url": "https://github.com/Frederisk/Wikitext-VSCode-Extension/issues",
-    "email": "frederisk@outlook.com"
+    "url": "https://github.com/haihe8177/Wikitext-VSCode-Extension/issues",
+    "email": "yyy51306@gmail.com"
   },
-  "qna": "https://github.com/Frederisk/Wikitext-VSCode-Extension/discussions/categories/q-a",
+  "qna": "https://github.com/haihe8177/Wikitext-VSCode-Extension/discussions/categories/q-a",
+  "keywords": [
+    "mediawiki",
+    "wikitext",
+    "bwiki",
+    "biligame",
+    "bilibili",
+    "wiki"
+  ],
   "engines": {
     "vscode": "^1.110.0"
   },
@@ -31,128 +39,162 @@
     "Other"
   ],
   "activationEvents": [
-    "onUri"
+    "onUri",
+    "onLanguage:wikitext"
   ],
   "main": "./dist/extension-node",
   "browser": "./dist/extension-web",
   "contributes": {
     "commands": [
       {
-        "command": "wikitext.getPreview",
-        "title": "Get preview",
-        "category": "Wikitext",
+        "command": "bwiki.getPreview",
+        "title": "预览当前编辑内容",
+        "category": "BWiki",
         "icon": "$(open-preview)"
       },
       {
-        "command": "wikitext.login",
-        "title": "Login with your account",
-        "category": "Wikitext"
+        "command": "bwiki.login",
+        "title": "登录（SESSDATA）",
+        "category": "BWiki"
       },
       {
-        "command": "wikitext.logout",
-        "title": "Logout, if you are already logged in",
-        "category": "Wikitext"
+        "command": "bwiki.logout",
+        "title": "退出 BWiki 登录",
+        "category": "BWiki"
       },
       {
-        "command": "wikitext.readPage",
-        "title": "Pull page to edit",
-        "category": "Wikitext"
+        "command": "bwiki.switchWiki",
+        "title": "切换子站",
+        "category": "BWiki",
+        "icon": "$(globe)"
       },
       {
-        "command": "wikitext.writePage",
-        "title": "Post your edit to the website",
-        "category": "Wikitext"
+        "command": "bwiki.checkSession",
+        "title": "校验会话 / 保活状态",
+        "category": "BWiki",
+        "icon": "$(sync)"
       },
       {
-        "command": "wikitext.viewPage",
-        "title": "View the page",
-        "category": "Wikitext"
+        "command": "bwiki.openLegacyUri",
+        "title": "打开旧版 Wikitext URI",
+        "category": "BWiki"
       },
       {
-        "command": "wikitext.refreshPageView",
-        "title": "Refresh the page view",
-        "category": "Wikitext",
+        "command": "bwiki.readPage",
+        "title": "拉取页面到编辑器",
+        "category": "BWiki"
+      },
+      {
+        "command": "bwiki.writePage",
+        "title": "发布编辑到 BWiki",
+        "category": "BWiki"
+      },
+      {
+        "command": "bwiki.viewPage",
+        "title": "查看页面",
+        "category": "BWiki"
+      },
+      {
+        "command": "bwiki.refreshPageView",
+        "title": "刷新页面视图",
+        "category": "BWiki",
         "icon": "$(refresh)"
       },
       {
-        "command": "wikitext.citeWeb",
-        "title": "Add a web citation",
-        "category": "Wikitext"
+        "command": "bwiki.citeWeb",
+        "title": "添加网页引用",
+        "category": "BWiki"
       },
       {
-        "command": "wikitext.closeEditor",
-        "title": "Close this editor without saving",
-        "category": "Wikitext"
+        "command": "bwiki.closeEditor",
+        "title": "关闭编辑器（不保存）",
+        "category": "BWiki"
       },
       {
-        "command": "wikitext.restartLsp",
-        "title": "Restart WikiParser LSP",
-        "category": "Wikitext"
+        "command": "bwiki.restartLsp",
+        "title": "重启 WikiParser LSP",
+        "category": "BWiki"
       }
     ],
     "menus": {
       "editor/title": [
         {
-          "command": "wikitext.getPreview",
-          "when": "editorLangId == wikitext",
+          "command": "bwiki.getPreview",
+          "when": "editorLangId == wikitext && bwiki.pageInfoSite",
           "group": "navigation"
         },
         {
-          "command": "wikitext.refreshPageView",
-          "when": "wikitext.pageViewerActive",
+          "command": "bwiki.refreshPageView",
+          "when": "bwiki.pageViewerActive",
           "group": "navigation"
         }
       ],
       "commandPalette": [
         {
-          "command": "wikitext.getPreview",
+          "command": "bwiki.getPreview",
           "when": "editorLangId == wikitext",
           "group": "navigation"
         },
         {
-          "command": "wikitext.login",
+          "command": "bwiki.login",
           "group": "navigation"
         },
         {
-          "command": "wikitext.logout",
+          "command": "bwiki.logout",
           "group": "navigation"
         },
         {
-          "command": "wikitext.readPage",
+          "command": "bwiki.switchWiki",
           "group": "navigation"
         },
         {
-          "command": "wikitext.writePage",
+          "command": "bwiki.checkSession",
           "group": "navigation"
         },
         {
-          "command": "wikitext.viewPage",
+          "command": "bwiki.openLegacyUri",
           "group": "navigation"
         },
         {
-          "command": "wikitext.citeWeb",
+          "command": "bwiki.readPage",
+          "group": "navigation"
+        },
+        {
+          "command": "bwiki.writePage",
+          "group": "navigation"
+        },
+        {
+          "command": "bwiki.viewPage",
+          "group": "navigation"
+        },
+        {
+          "command": "bwiki.citeWeb",
           "group": "navigation",
           "when": "editorLangId == wikitext"
         },
         {
-          "command": "wikitext.closeEditor",
+          "command": "bwiki.closeEditor",
           "group": "navigation",
           "when": "editorLangId == wikitext"
+        },
+        {
+          "command": "bwiki.restartLsp",
+          "group": "navigation"
         }
       ]
     },
     "keybindings": [
       {
-        "command": "wikitext.getPreview",
-        "key": "shift+ctrl+v",
-        "mac": "shift+cmd+v",
-        "when": "editorLangId == wikitext"
+        "command": "bwiki.getPreview",
+        "key": "ctrl+shift+alt+v",
+        "mac": "shift+cmd+alt+v",
+        "when": "editorLangId == wikitext && bwiki.pageInfoSite"
       },
       {
-        "command": "wikitext.refreshPageView",
-        "key": "shift+ctrl+v",
-        "mac": "shift+cmd+v",
-        "when": "wikitext.pageViewerActive"
+        "command": "bwiki.refreshPageView",
+        "key": "ctrl+shift+alt+v",
+        "mac": "shift+cmd+alt+v",
+        "when": "bwiki.pageViewerActive"
       }
     ],
     "languages": [
@@ -196,16 +238,22 @@
     "configuration": [
       {
         "type": "object",
-        "title": "Server & API",
+        "title": "BWiki Site",
         "properties": {
-          "wikitext.host": {
+          "bwiki.site": {
             "order": 0,
             "type": "string",
-            "description": "The host that provides the API, such as 'en.wikipedia.org'.",
-            "default": "en.wikipedia.org"
+            "default": "tools",
+            "markdownDescription": "BWiki 子站代号（例如 `arknights`、`genshin`、`tools`）。站点地址为 `https://wiki.biligame.com/<site>/`。也可以执行命令 **BWiki: 切换子站** 快速切换。"
           },
-          "wikitext.transferProtocol": {
+          "bwiki.host": {
             "order": 1,
+            "type": "string",
+            "default": "wiki.biligame.com",
+            "markdownDescription": "BWiki 农场域名，通常无需修改。"
+          },
+          "bwiki.transferProtocol": {
+            "order": 2,
             "type": "string",
             "default": "https://",
             "enum": [
@@ -213,40 +261,19 @@
               "https://"
             ],
             "enumDescriptions": [
-              "HyperText Transfer Protocol",
+              "HyperText Transfer Protocol（不推荐）",
               "HyperText Transfer Protocol Secure"
             ],
-            "description": "Select the transfer protocol used when accessing the API."
-          },
-          "wikitext.apiPath": {
-            "order": 2,
-            "type": "string",
-            "markdownDescription": "Set the base path to access the API / articles. If unsure, please check the 'Special:Version' page of your site.",
-            "default": "/w/api.php"
-          },
-          "wikitext.articlePath": {
-            "type": "string",
-            "markdownDescription": "Set the basic path to obtain the article. please check the `Special:Version` page of your site (No need for `$1`).",
-            "default": "/wiki/"
+            "description": "访问 BWiki API 时使用的传输协议。"
           }
         }
       },
       {
         "type": "object",
-        "title": "Account",
+        "title": "BWiki Account & Session",
         "properties": {
-          "wikitext.userName": {
+          "bwiki.autoLogin": {
             "order": 0,
-            "type": "string",
-            "description": "The username of your Wikimedia account."
-          },
-          "wikitext.password": {
-            "order": 1,
-            "type": "string",
-            "description": "The password for your account. It will be stored in plain text in the settings. Please avoid saving this on public or shared devices."
-          },
-          "wikitext.autoLogin": {
-            "order": 2,
             "type": "string",
             "default": "Ask me",
             "enum": [
@@ -255,77 +282,99 @@
               "Ask me"
             ],
             "enumDescriptions": [
-              "Always log in automatically when I am not logged in",
-              "Never log in automatically",
-              "Ask me if I want to log in when I am not logged in"
+              "需要登录时直接弹出 SESSDATA 输入框",
+              "需要登录时只提示，不弹出输入框",
+              "需要登录时询问是否登录"
             ],
-            "description": "Whether to automatically log in when performing an action that requires authentication."
+            "description": "当操作需要登录而当前没有有效会话时，是否提示输入 SESSDATA。"
+          },
+          "bwiki.keepAlive.enabled": {
+            "order": 1,
+            "type": "boolean",
+            "default": true,
+            "description": "会话保活：定期用当前 SESSDATA 校验登录状态并刷新 BWiki 会话，避免长时间编辑时登录态悄然失效。"
+          },
+          "bwiki.keepAlive.intervalMinutes": {
+            "order": 2,
+            "type": "number",
+            "default": 10,
+            "minimum": 1,
+            "maximum": 1440,
+            "description": "会话保活的间隔（分钟）。"
           }
         }
       },
       {
         "type": "object",
-        "title": "Preview",
+        "title": "BWiki Network",
         "properties": {
-          "wikitext.enableJavascript": {
+          "bwiki.requestIntervalMs": {
+            "order": 0,
+            "type": "number",
+            "default": 1000,
+            "minimum": 250,
+            "maximum": 10000,
+            "description": "两次 BWiki API 请求之间的最小间隔（毫秒）。BWiki 使用 EdgeOne 风控，间隔过小可能返回 HTTP 567/514；增大该值可降低被拦截的概率。"
+          }
+        }
+      },
+      {
+        "type": "object",
+        "title": "BWiki Preview",
+        "properties": {
+          "bwiki.enableJavascript": {
             "order": 0,
             "type": "boolean",
-            "description": "Enable JavaScript support in the previewer. This may impact VSCode's performance and introduce potential security risks.",
+            "description": "Enable JavaScript support in the previewer. This may impact VS Code's performance and introduce potential security risks.",
             "default": false
           },
-          "wikitext.getCss": {
+          "bwiki.getCss": {
             "order": 1,
             "type": "boolean",
-            "description": "Fetch CSS when previewing the page. Note that this feature significantly increases network requests, and some rendering effects may conflict with VSCode. To get the correct display, you may need to enable Previewer's JS support.",
+            "description": "Fetch CSS when previewing the page. Note that this feature significantly increases network requests, and some rendering effects may conflict with VS Code. To get the correct display, you may need to enable Previewer's JS support.",
             "default": false
           },
-          "wikitext.previewCssStyle": {
+          "bwiki.previewCssStyle": {
             "order": 2,
             "type": "string",
-            "markdownDescription": "CSS attached to Previewer. This content always works, regardless of whether [GetCss](#wikitext.getCss) is enabled or not. To enable CSS for a specific category of themes, you can use the class filter name `vscode-light`, `vscode-dark`, `vscode-high-contrast` etc. See [Extension guides](https://code.visualstudio.com/api/extension-guides/webview#theming-webview-content) to learn more.",
+            "markdownDescription": "CSS attached to Previewer. This content always works, regardless of whether [GetCss](#bwiki.getCss) is enabled or not. To enable CSS for a specific category of themes, you can use the class filter name `vscode-light`, `vscode-dark`, `vscode-high-contrast` etc. See [Extension guides](https://code.visualstudio.com/api/extension-guides/webview#theming-webview-content) to learn more.",
             "default": ".vscode-dark img[class^=\"mwe-math-fallback-image\"]{filter: invert(85%);} .vscode-light {} .vscode-high-contrast img[class^=\"mwe-math-fallback-image\"]{background-color: white; filter: invert(100%);}"
           }
         }
       },
       {
         "type": "object",
-        "title": "Editing",
+        "title": "BWiki Editing",
         "properties": {
-          "wikitext.redirects": {
+          "bwiki.redirects": {
             "order": 0,
             "type": "boolean",
             "markdownDescription": "Automatically resolve redirects for input pages. Note that posting commands will **not** be redirected.",
             "default": true
           },
-          "wikitext.skipEnteringPageTitle": {
+          "bwiki.webCiteFormat": {
             "order": 1,
-            "type": "boolean",
-            "default": false,
-            "markdownDescription": "If `PageTitle` is filled in `PAGE_INFO`, skip entering the title when posting."
-          },
-          "wikitext.webCiteFormat": {
-            "order": 2,
             "type": "string",
-            "markdownDescription": "Configure the generation format of web reference tags. The configuration of this option is similar to the code section of MakeRef in meta wikimedia. The available fields: `url`, `title`, `accessdate`, `website`, `archiveurl` ,and `archivedate`.\n\n**This function is only a preview function, it may change or become a separate new extension in the future. Please pay attention to the changelog of this function every time you update this extension.**",
+            "markdownDescription": "Configure the generation format of web reference tags. The available fields: `url`, `title`, `accessdate`, `website`, `archiveurl`, and `archivedate`.",
             "default": "{{cite web<!url> |url={$url}</!url><!title> |title={$title}</!title><!accessdate> |access-date={$accessdate}</!accessdate><!website> |website={$website}</!website><!publicationdate> |publication-date={$publicationdate}</!publicationdate><!archiveurl> |archive-url={$archiveurl}</!archiveurl><!archivedate> |archive-date={$archivedate}</!archivedate>}}"
           }
         }
       },
       {
         "type": "object",
-        "title": "WikiParser",
+        "title": "BWiki WikiParser",
         "properties": {
-          "wikitext.wikiparser.enable": {
+          "bwiki.wikiparser.enable": {
             "order": 0,
             "type": "boolean",
             "default": false,
-            "description": "Enable WikiParser, a LSP for Wikitext to provide better writing assistance. Restart the WikiParser server via the command palette to apply changes."
+            "description": "Enable WikiParser, a LSP for Wikitext to provide better writing assistance. Install `Bhsd.vscode-extension-wikiparser`, then restart the WikiParser server via “BWiki: 重启 WikiParser LSP”."
           },
-          "wikitext.wikiparser.syncArticlePath": {
+          "bwiki.wikiparser.syncArticlePath": {
             "order": 1,
             "type": "boolean",
             "default": true,
-            "markdownDescription": "Force update WikiParser's [Article Path](#wikiparser.articlePath) every time WikiParser Server is started."
+            "markdownDescription": "Force update WikiParser's [Article Path](#wikiparser.articlePath) to the current BWiki sub-site every time the WikiParser server is started."
           }
         }
       }
@@ -333,15 +382,16 @@
   },
   "scripts": {
     "vscode:prepublish": "yarn run compile",
-    "compile": "yarn run convert && webpack --config webpack.config.js --mode production",
-    "compile-debug": "yarn run convert && webpack --config webpack.config.js --mode development",
+    "compile": "node -r ./.pnp.cjs ./scripts/build.cjs production",
+    "compile-debug": "node -r ./.pnp.cjs ./scripts/build.cjs development",
     "lint": "eslint -c ./eslint.config.js ./src",
-    "watch": "yarn run convert && webpack --config webpack.config.js --mode development --watch",
+    "watch": "node -r ./.pnp.cjs ./scripts/build.cjs development --watch",
     "pretest": "yarn run compile-debug && yarn run lint",
     "test": "yarn run pretest && yarn run test-node && yarn run test-web",
     "test-node": "node ./dist/test/runTest.js",
     "test-web": "vscode-test-web --browser=chromium --headless --extensionDevelopmentPath=. --extensionTestsPath=./dist/test/suite/index-web.js",
-    "convert": "js-yaml snippets/snippets.yaml > snippets/snippets.json && js-yaml syntaxes/wikitext.tmLanguage.yaml > syntaxes/wikitext.tmLanguage.json && js-yaml language-configuration.yaml > language-configuration.json",
+    "test:bwiki": "node --no-warnings --experimental-strip-types --experimental-detect-module ./scripts/bwiki-smoke.mts",
+    "convert": "node -r ./.pnp.cjs ./scripts/build.cjs convert",
     "package": "vsce package --no-dependencies"
   },
   "devDependencies": {
@@ -375,7 +425,6 @@
     "https-browserify": "^1.0.0",
     "js-yaml": "^4.3.2",
     "mocha": "^10.1.3",
-    "mwbot": "^2.0.0",
     "net": "^1.0.2",
     "node-forge": "1.4.3",
     "os-browserify": "^0.3.0",

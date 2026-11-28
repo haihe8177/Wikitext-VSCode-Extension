@@ -8,37 +8,52 @@ import * as path from 'path';
 import { LanguageClient as BrowserLanguageClient } from 'vscode-languageclient/browser';
 import { LanguageClient as NodeLanguageClient, ServerOptions } from 'vscode-languageclient/node';
 import { BaseLanguageClient, LanguageClientOptions } from 'vscode-languageclient';
+import { getCurrentArticleBase, isWikiParserEnabled, shouldSyncWikiParserArticlePath } from '../../bwiki/config';
+import { tryGetBWikiSession } from '../../bwiki/session';
 
+export const WIKIPARSER_EXTENSION_ID = 'Bhsd.vscode-extension-wikiparser';
+export const WIKITEXT_EXTENSION_ID = 'RoweWilsonFrederiskHolme.wikitext';
 export let client: BaseLanguageClient | undefined = undefined;
+
+let conflictWarningShown = false;
 
 export function restartLspFactory(_: unknown, isBrowser: boolean) {
     return async function restartLsp(): Promise<void> {
-        const config: vscode.WorkspaceConfiguration = vscode.workspace.getConfiguration('wikitext');
         await client?.stop();
         await client?.dispose();
+        client = undefined;
 
-        if (!config.get('wikiparser.enable')) {
+        if (!isWikiParserEnabled()) {
             return;
         }
 
-        if (config.get('wikiparser.syncArticlePath')) {
-            const configWikiParserServer = vscode.workspace.getConfiguration('wikiparser');
-            // if (configWikiParserServer.has('articlePath')){
-            configWikiParserServer.update('articlePath', config.get("transferProtocol") as string + config.get('host') + config.get("articlePath"), true);
-            // }
-        }
-
-        const serverExtension: vscode.Extension<unknown> | undefined = vscode.extensions.getExtension('Bhsd.vscode-extension-wikiparser');
+        const serverExtension: vscode.Extension<unknown> | undefined = vscode.extensions.getExtension(WIKIPARSER_EXTENSION_ID);
 
         if (serverExtension === undefined) {
-            vscode.window.showWarningMessage('Extension `Bhsd.vscode-extension-wikiparser` not found. Please install it before use, then execute `Restart WikiParser LSP` command or restart VSCode.', 'Install WikiParser', 'Cancel')
-                .then((selection: string | undefined) => {
-                    if (selection === 'Install WikiParser') {
-                        vscode.commands.executeCommand('workbench.extensions.search', 'Bhsd.vscode-extension-wikiparser');
-                    }
-                });
+            vscode.window.showWarningMessage(
+                `未找到 WikiParser Language Server 扩展（\`${WIKIPARSER_EXTENSION_ID}\`）。请先安装它，`
+                + '然后执行 “BWiki: 重启 WikiParser LSP” 或重启 VS Code。',
+                '安装 WikiParser',
+                '取消',
+            ).then((selection: string | undefined) => {
+                if (selection === '安装 WikiParser') {
+                    vscode.commands.executeCommand('workbench.extensions.search', WIKIPARSER_EXTENSION_ID);
+                }
+            });
             return;
         }
+
+        if (shouldSyncWikiParserArticlePath()) {
+            const configWikiParserServer = vscode.workspace.getConfiguration('wikiparser');
+            try {
+                // BWiki uses `https://wiki.biligame.com/<site>/` as the article path.
+                await configWikiParserServer.update('articlePath', getCurrentArticleBase(), true);
+            } catch (error) {
+                tryGetBWikiSession()?.log(`Could not sync wikiparser.articlePath: ${error instanceof Error ? error.message : String(error)}`);
+            }
+        }
+
+        warnAboutCoexistingWikitextExtension();
 
         const name: string = 'WikiParser Language Server';
         const clientOptions: LanguageClientOptions = {
@@ -67,6 +82,39 @@ export function restartLspFactory(_: unknown, isBrowser: boolean) {
             };
             client = new NodeLanguageClient(name, serverOptions, clientOptions);
         }
-        await client.start();
+        tryGetBWikiSession()?.log(`Starting WikiParser LSP with articlePath="${getCurrentArticleBase()}".`);
+        try {
+            await client.start();
+        } catch (error) {
+            client = undefined;
+            const message = error instanceof Error ? error.message : String(error);
+            tryGetBWikiSession()?.log(`Failed to start WikiParser LSP: ${message}`);
+            vscode.window.showErrorMessage(`无法启动 WikiParser Language Server：${message}`);
+        }
     };
+}
+
+/**
+ * The original Wikitext extension launches the same WikiParser server when its
+ * own WikiParser option is enabled. Running both clients would duplicate
+ * diagnostics and completion entries, so tell the user once, without blocking
+ * either extension.
+ */
+function warnAboutCoexistingWikitextExtension(): void {
+    if (conflictWarningShown) {
+        return;
+    }
+    conflictWarningShown = true;
+    const original = vscode.extensions.getExtension(WIKITEXT_EXTENSION_ID);
+    if (original === undefined) {
+        return;
+    }
+    const originalEnabled = vscode.workspace.getConfiguration('wikitext').get<boolean>('wikiparser.enable');
+    if (originalEnabled === true) {
+        void vscode.window.showInformationMessage(
+            '检测到原 Wikitext 扩展也启用了 WikiParser。两个扩展会同时启动语言服务器，可能产生重复提示；'
+            + '建议只在一个扩展中启用（`bwiki.wikiparser.enable` 或 `wikitext.wikiparser.enable`）。',
+            '知道了',
+        );
+    }
 }

@@ -16,7 +16,7 @@ export class WikitextCommandRegistrar {
     }
 
     public register(name: string, factory: CommandFactory) {
-        const fullName = `wikitext.${name}`;
+        const fullName = `bwiki.${name}`;
         const command: ((...args: unknown[]) => unknown) = factory(this.context, this.isBrowser);
         this.context.subscriptions.push(
             vscode.commands.registerCommand(fullName, command)

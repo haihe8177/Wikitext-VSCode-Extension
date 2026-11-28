@@ -7,21 +7,24 @@ import * as vscode from 'vscode';
 import { closeEditorFactory } from './export_command/wikimedia_function/page';
 import { WikitextCommandRegistrar } from './export_command/commandRegistrar';
 import { client, restartLspFactory } from './export_command/vscode_function/wikiparser';
-import './mwbot-patch';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
     function showUnsupportedMessageFactory() {
         return () => {
-            vscode.window.showErrorMessage('Web extension does not support this function.');
+            vscode.window.showErrorMessage('BWiki 的网络与登录功能暂不支持 Web 版扩展，请在桌面版 VS Code 中使用。');
         };
     }
 
-    console.log("Wikitext Extension is active.");
+    console.log('BWiki Wikitext Extension (web) is active.');
 
     const commandRegister = new WikitextCommandRegistrar(context, true);
-    // Bot
+    // BWiki session
     commandRegister.register('login', showUnsupportedMessageFactory);
     commandRegister.register('logout', showUnsupportedMessageFactory);
+    commandRegister.register('switchWiki', showUnsupportedMessageFactory);
+    commandRegister.register('checkSession', showUnsupportedMessageFactory);
+    commandRegister.register('openLegacyUri', showUnsupportedMessageFactory);
+    commandRegister.register('statusMenu', showUnsupportedMessageFactory);
     // Core
     commandRegister.register('readPage', showUnsupportedMessageFactory);
     commandRegister.register('writePage', showUnsupportedMessageFactory);
@@ -34,10 +37,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     commandRegister.register('citeWeb', showUnsupportedMessageFactory);
     // Lsp
     commandRegister.register('restartLsp', restartLspFactory);
-    await vscode.commands.executeCommand('wikitext.restartLsp');
+
+    await vscode.commands.executeCommand('bwiki.restartLsp');
 }
 
 export async function deactivate(): Promise<void> {
     await client?.stop();
-    console.log("Wikitext Extension is deactivate.");
+    console.log('BWiki Wikitext Extension is deactivate.');
 }

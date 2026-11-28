@@ -13,7 +13,7 @@ import { ArchiveConvert, ArchiveResult } from "../../interface_definition/api_in
 
 export function addWebCiteFactory(){
     return async function addWebCite(): Promise<void> {
-        const config: vscode.WorkspaceConfiguration = vscode.workspace.getConfiguration("wikitext");
+        const config: vscode.WorkspaceConfiguration = vscode.workspace.getConfiguration("bwiki");
 
         const url: string | undefined = await vscode.window.showInputBox({
             prompt: "input the URL that you want to ref.",
@@ -22,7 +22,7 @@ export function addWebCiteFactory(){
         });
         if (!url) { return undefined; }
 
-        const barMessage: vscode.Disposable = vscode.window.setStatusBarMessage("Wikitext: Parsing...");
+        const barMessage: vscode.Disposable = vscode.window.setStatusBarMessage("BWiki: Parsing...");
         try {
             const citeInfo: WebCiteInfo = new WebCiteInfo(url);
             await citeInfo.buildInfo();

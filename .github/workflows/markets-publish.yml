@@ -22,6 +22,8 @@ on:
 jobs:
    # This workflow contains a single job called "build"
   build:
+    # The BWiki branch publishes through bwiki-publish.yml with `bwiki-v*` tags.
+    if: ${{ !startsWith(github.ref_name, 'bwiki') }}
     # The type of runner that the job will run on
     runs-on: ubuntu-latest
     permissions:

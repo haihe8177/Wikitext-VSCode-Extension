@@ -4,11 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
-import MWBot from 'mwbot';
+import { BWikiApiClient } from '../../bwiki/api';
+import { getCurrentSiteLocation, getPreviewOptions } from '../../bwiki/config';
+import { getBWikiSession } from '../../bwiki/session';
+import { buildSiteUrls, inferSiteFromUri, normalizeSiteCode } from '../../bwiki/site';
 import { getDefaultBot } from '../wikimedia_function/bot';
 import { Action, alterNativeValues, Prop } from '../wikimedia_function/args';
-import { showViewer } from '../wikimedia_function/view';
-import { isRemoteBot, parseArgs } from './uri';
+import { PAGE_VIEWER_TYPE, showViewer } from '../wikimedia_function/view';
+import { parseArgs } from './uri';
 
 export async function viewPage(query: string): Promise<void> {
     function setArgs(par: string, defaultValue?: string): void {
@@ -18,25 +21,35 @@ export async function viewPage(query: string): Promise<void> {
         }
     }
 
-    const config: vscode.WorkspaceConfiguration = vscode.workspace.getConfiguration("wikitext");
+    const preview = getPreviewOptions();
     const pars: Record<string, string> = parseArgs(query);
 
-    const transferProtocolPar = pars["TransferProtocol"] ?? '';
-    const siteHostPar = pars["SiteHost"] ?? '';
-    const apiPathPar = pars["APIPath"] ?? '';
-
-    const tBot: MWBot | undefined = isRemoteBot(pars) ? new MWBot({
-        apiUrl: transferProtocolPar + siteHostPar + apiPathPar
-    }) : await getDefaultBot();
-
-    if (!tBot) {
-        vscode.window.showErrorMessage("The bot is undefined or empty.");
-        return undefined;
+    let tBot: BWikiApiClient;
+    const siteParameter = pars['Site'];
+    let site: string | undefined;
+    if (siteParameter !== undefined && siteParameter.length > 0) {
+        site = normalizeSiteCode(siteParameter);
+        if (site === undefined) {
+            vscode.window.showErrorMessage(`无法识别 BWiki 子站：“${siteParameter}”。`);
+            return undefined;
+        }
+    } else {
+        // The original Wikitext Extension Gadget passes SiteHost/APIPath rather
+        // than a site code; infer the sub-site from those parameters.
+        site = inferSiteFromUri(pars);
     }
-
-    const baseHref: string = isRemoteBot(pars)
-        ? transferProtocolPar + siteHostPar + apiPathPar
-        : config.get("transferProtocol") as string + config.get('host') + config.get("articlePath");
+    if (site !== undefined) {
+        // A URI is an explicit request to view this page on this sub-site, so
+        // switch the current sub-site instead of using a one-off client.
+        const client = await getBWikiSession().openSite(site);
+        if (client === undefined) {
+            return undefined;
+        }
+        tBot = client;
+    } else {
+        tBot = await getDefaultBot();
+    }
+    const baseHref: string = buildSiteUrls(getCurrentSiteLocation()).articleBase;
 
     // args value
     const args: Record<string, string> = { 'action': Action.parse };
@@ -44,13 +57,13 @@ export async function viewPage(query: string): Promise<void> {
         Prop.text,
         Prop.displayTitle,
         Prop.categoriesHTML,
-        (config.get("getCss") ? Prop.headHTML : undefined)
+        (preview.getCss ? Prop.headHTML : undefined),
     ));
     const undefParNames: string[] = ['Text', 'Title', 'Summary', 'RevID', 'Page',
         'PageID', 'OldID', 'Redirects', 'OnlyPST', 'Section',
         'SectionTitle', 'UseSkin', 'ContentFormat', 'ContentModel'];
     undefParNames.forEach((value: string): void => setArgs(value));
-    setArgs("PST", "true");
+    setArgs('PST', 'true');
 
-    showViewer("pageViewer", "WikiViewer", args, tBot, baseHref);
+    showViewer(PAGE_VIEWER_TYPE, 'BWiki Viewer', args, tBot, baseHref);
 }

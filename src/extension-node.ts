@@ -11,18 +11,25 @@ import { baseUriProcess } from './export_command/uri_function/uri';
 import { addWebCiteFactory } from './export_command/cite_function/web';
 import { WikitextCommandRegistrar } from './export_command/commandRegistrar';
 import { client, restartLspFactory } from './export_command/vscode_function/wikiparser';
-import './mwbot-patch';
+import { checkSessionFactory, openLegacyUriFactory, statusMenuFactory, switchWikiFactory } from './bwiki/commands';
+import { initBWikiSession } from './bwiki/session';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-    console.log("Wikitext Extension is active.");
-    // extensionContext = context;
+    console.log('BWiki Wikitext Extension is active.');
+
     // URI
     context.subscriptions.push(vscode.window.registerUriHandler({ handleUri: baseUriProcess }));
 
+    const session = initBWikiSession(context);
+
     const commandRegistrar = new WikitextCommandRegistrar(context, false);
-    // Bot
+    // BWiki session
     commandRegistrar.register('login', loginFactory);
     commandRegistrar.register('logout', logoutFactory);
+    commandRegistrar.register('switchWiki', switchWikiFactory);
+    commandRegistrar.register('checkSession', checkSessionFactory);
+    commandRegistrar.register('openLegacyUri', openLegacyUriFactory);
+    commandRegistrar.register('statusMenu', statusMenuFactory);
     // Core
     commandRegistrar.register('readPage', pullPageFactory);
     commandRegistrar.register('writePage', postPageFactory);
@@ -35,10 +42,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     commandRegistrar.register('citeWeb', addWebCiteFactory);
     // Lsp
     commandRegistrar.register('restartLsp', restartLspFactory);
-    await vscode.commands.executeCommand('wikitext.restartLsp');
+
+    await session.initialize();
+    await vscode.commands.executeCommand('bwiki.restartLsp');
 }
 
 export async function deactivate(): Promise<void> {
     await client?.stop();
-    console.log("Wikitext Extension is deactivate.");
+    console.log('BWiki Wikitext Extension is deactivate.');
 }

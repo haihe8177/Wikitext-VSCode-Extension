@@ -3,159 +3,53 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import MWBot from 'mwbot';
-import * as vscode from 'vscode';
-import { Action, Meta } from './args';
-import { showMWErrorMessage } from './err_msg';
-
-let bot: MWBot | undefined;
+import { BWikiApiClient } from '../../bwiki/api';
+import { getBWikiSession } from '../../bwiki/session';
 
 export function loginFactory() {
-    return login;
+    return async function login(): Promise<void> {
+        await getBWikiSession().login(true);
+    };
 }
 
 export function logoutFactory() {
     return async function logout(): Promise<void> {
-        await bot?.getEditToken();
-        const barMessage: vscode.Disposable = vscode.window.setStatusBarMessage("Wikitext: Logout...");
-        try {
-            // it will be {} if success
-            await bot?.request({
-                'action': Action.logout,
-                'token': bot.editToken
-            }, { method: 'POST' });
-            // clear bot
-            bot = undefined;
-            vscode.window.showInformationMessage('result: Success');
-        }
-        catch (error) {
-            showMWErrorMessage('logout', error);
-        }
-        finally {
-            barMessage.dispose();
-        }
+        await getBWikiSession().logout();
     };
 }
 
-async function login(): Promise<boolean> {
-    const config: vscode.WorkspaceConfiguration = vscode.workspace.getConfiguration("wikitext");
+/**
+ * A client for the current sub-site. It may be anonymous, which is enough for
+ * reading and previewing pages.
+ */
+export async function getDefaultBot(): Promise<BWikiApiClient> {
+    return getBWikiSession().getClient();
+}
 
-    const userInfo: { username?: string; password?: string } = {
-        username: config.get('userName'),
-        password: config.get('password')
-    };
+/**
+ * A client with a verified login. Prompts for SESSDATA according to the
+ * `bwiki.autoLogin` setting and returns `undefined` when the user declines or
+ * the session cannot be verified.
+ */
+export async function getLoggedInBot(): Promise<BWikiApiClient | undefined> {
+    return getBWikiSession().getAuthenticatedClient();
+}
 
-    if (!userInfo.username || !userInfo.password) {
-        vscode.window.showWarningMessage("You have not filled in the user name or password, please go to the settings to edit them and try again.");
-        return false;
-    }
-
-    const barMessage: vscode.Disposable = vscode.window.setStatusBarMessage("Wikitext: Login...");
+/** Marks the cached BWiki session as expired after a failed authenticated call. */
+export function invalidateSession(reason?: string): void {
     try {
-        bot = new MWBot({
-            apiUrl: config.get("transferProtocol") as string + config.get('host') + config.get("apiPath")
-        });
-        // TODO:
-        const response: any = await bot.login(userInfo);
-        if (response.result === 'Success') {
-            vscode.window.showInformationMessage(`User "${response.lgusername}"(UserID:"${response.lguserid}") Login Result is "${response.result}". Login Token is "${response.token}".`
-            );
-            return true;
-        }
-        else {
-            vscode.window.showErrorMessage(`User "${response.lgusername}"(UserID:"${response.lguserid}") Login Result is "${response.result}". Login Token is "${response.token}".`
-            );
-            return false;
-        }
-    }
-    catch (error) {
-        bot = undefined;
-        showMWErrorMessage('login', error);
-        return false;
-    }
-    finally {
-        barMessage.dispose();
+        getBWikiSession().invalidateSession(reason);
+    } catch {
+        // The session is not initialized (for example in a unit test); ignore.
     }
 }
 
-export async function getDefaultBot(): Promise<MWBot | undefined> {
-    const config: vscode.WorkspaceConfiguration = vscode.workspace.getConfiguration("wikitext");
-    let tBot: MWBot;
-    if (bot) {
-        tBot = bot;
-    } else {
-        tBot = await getLoggedInBot() ?? new MWBot({
-            apiUrl: config.get("transferProtocol") as string + config.get('host') + config.get("apiPath")
-        });
-    }
-    return tBot;
-}
-
-export async function getLoggedInBot(): Promise<MWBot | undefined> {
-    const config: vscode.WorkspaceConfiguration = vscode.workspace.getConfiguration("wikitext");
-    // if bot is not be created or not logged in
-    if (bot === undefined || !bot.loggedIn) {
-        switch (config.get('autoLogin')) {
-            case 'Always':
-                return await login() ? bot : undefined;
-            case 'Never':
-                vscode.window.showWarningMessage('Notice: You are not logged in.');
-                return undefined;
-            case 'Ask me':
-            default:
-                switch (await vscode.window.showWarningMessage("You are not logged in. Do you want to login now?", 'Yes', 'No', 'Always', 'Never')) {
-                    case 'Always':
-                        config.update('autoLogin', 'Always', true);
-                        return await login() ? bot : undefined;
-                    case 'Yes':
-                        return await login() ? bot : undefined;
-                    case 'Never':
-                        config.update('autoLogin', 'Never', true);
-                        return undefined;
-                    case 'No':
-                    case undefined:
-                    default:
-                        return undefined;
-                }
-        }
-    }
-    return bot;
-}
-
-export async function compareVersion(tBot: MWBot, major: number, minor: number, revision: number): Promise<boolean | undefined> {
-    // if (bot === undefined) {
-    //     return undefined;
-    // }
-    const args: Record<string, string> = {
-        action: Action.query,
-        meta: Meta.siteInfo,
-    };
-
-    const result: unknown = await tBot.request(args, { method: 'GET' });
-    const re: any = result as any;
-    // TODO: cast
-
-    const generator: string = re.query.general.generator;
-
-    const generatorInfo: RegExpMatchArray | null = generator.match(/^MediaWiki ([0-9]+)\.([0-9]+)\.([0-9]+)(.*)$/);
-    if (generatorInfo === null) {
-        return undefined;
-    }
-
-    const siteMajor: number = parseInt(generatorInfo[1]!, 10);
-    const siteMinor: number = parseInt(generatorInfo[2]!, 10);
-    const siteRevision: number = parseInt(generatorInfo[3]!, 10);
-
-    if (isNaN(siteMajor + siteMinor + siteRevision)) {
-        return undefined;
-    }
-
-    if (siteMajor !== major) {
-        return siteMajor > major;
-    }
-    if (siteMinor !== minor) {
-        return siteMinor > minor;
-    }
-    return siteRevision >= revision;
-
+/**
+ * Switches to the sub-site recorded in metadata or a URI. Unlike the
+ * interactive command, this does not ask for confirmation; the explicit site
+ * is treated as the user's intent.
+ */
+export async function switchToSite(site: string): Promise<boolean> {
+    const client = await getBWikiSession().openSite(site);
+    return client !== undefined;
 }

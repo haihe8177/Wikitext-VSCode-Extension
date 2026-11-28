@@ -5,6 +5,38 @@ All notable changes to the "Wikitext" extension will be documented in this file.
 
 (The version marked with an asterisk(\*) means that the version has been adjusted internally and has not been released.)<!-- http://keepachangelog.com/ -->
 
+## [0.1.0] - 2026-11-28
+
+Initial independent BWiki release, containing all functionality developed for the BWiki fork.
+
+### Added
+
+- Independent `haihe8177.wikitext-bwiki` extension with `bwiki.*` commands, settings, view types and context keys, installable alongside the original Wikitext extension.
+- SESSDATA cookie sign-in stored in VS Code `SecretStorage`; supports pasting the full cookie header and persists rotated cookies.
+- Sub-site switching from the command palette, status bar, URI parameters (`Site`, `SiteHost`, `APIPath`, `ArticlePath`, `PageURL`) and PAGE_INFO metadata.
+- `PAGE_INFO` records `site` above `pageTitle`; preview and publish switch back to that sub-site automatically.
+- Session keep-alive (10 minutes by default, configurable) with anonymous/expired/network distinction.
+- EdgeOne-aware API client: serialized requests, configurable interval, HTTP 567/514 cooldown.
+- `assert=user` write protection, preventing expired cookies from becoming anonymous edits.
+- Legacy Wikitext URI bridge: `BWiki: open legacy Wikitext URI` and `/Open?uri=...`, restricted to BWiki targets.
+- WikiParser Language Server integration with `wikiparser.articlePath` sync.
+
+### Changed
+
+- Publishing uses `PAGE_INFO.pageTitle` directly and no longer prompts for the title; it only asks for an optional edit summary and no longer appends a `// via ...` signature.
+- Preview-related settings inherit `wikitext.getCss`, `wikitext.enableJavascript` and `wikitext.previewCssStyle` when the corresponding `bwiki.*` setting is not configured.
+- URI query values are decoded once, so percent-encoded page titles work.
+- The BWiki status bar item and editor-title preview button are hidden unless the active PAGE_INFO records a valid `site`.
+- All API paths use `https://wiki.biligame.com/<site>/`.
+
+### Removed
+
+- Removed the `mwbot` login/tag flow and the obsolete `bwiki.skipEnteringPageTitle` setting.
+
+### Fixed
+
+- Previewer no longer loses the original extension's CSS/JavaScript configuration, which caused a distorted preview without the site background.
+
 ## [4.0.6] - 2026-08-27
 
 ### Added
@@ -526,7 +558,7 @@ All notable changes to the "Wikitext" extension will be documented in this file.
 
 - Open source under the MIT license.
 
-## [0.5.0]&alpha; - 2020-02-02
+## [0.5.0-alpha] - 2020-02-02
 
 - Alpha Release.
 
@@ -588,7 +620,7 @@ All notable changes to the "Wikitext" extension will be documented in this file.
 
 - Revised parsing of comments.
 
-## [0.1.0]\* - 2020-01-29
+## [0.1.0-alpha]\* - 2020-01-29
 
 ### Added
 

@@ -16,6 +16,10 @@ scripts/
 
 # Modules
 node_modules/
+.corepack/
+.tmp/
+.yarn-cache/
+.yarn-global/
 
 # YAML files
 snippets/*.yaml

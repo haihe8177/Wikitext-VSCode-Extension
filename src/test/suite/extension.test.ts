@@ -54,6 +54,7 @@ suite('WikimediaFunction Core TestSuite', () => {
         const noStr = content;
         const mutiStr = `<%-- [PAGE_INFO]
         Comment=#Please do not remove this struct. It's record contains some important informations of edit. This struct will be removed automatically after you push edits.#
+        site=#arknights#
         PageTitle=#User:Rowe Wilson Frederisk Holme#
         PageID=#6364830#
         RevisionID=#60746059#
@@ -82,6 +83,7 @@ suite('WikimediaFunction Core TestSuite', () => {
         // hasInfo
         assert.strictEqual(hasInfo.content, content, "hasInfo content failed");
         assert.deepStrictEqual(hasInfo.info, {
+            site: undefined,
             pageTitle: pageTitle,
             pageID: "1",
             revisionID: undefined,
@@ -93,6 +95,7 @@ suite('WikimediaFunction Core TestSuite', () => {
         assert.deepStrictEqual(noInfo.info, undefined, "noInfo info failed");
         // mutiInfo
         assert.notStrictEqual(mutiInfo.info, undefined, "mutiInfo info failed");
+        assert.strictEqual(mutiInfo.info?.site, "arknights", "mutiInfo site failed");
         // jsonInfo
         assert.strictEqual(jsonInfo.content, `{"foo": "bar"}`, "jsonInfo content failed");
         assert.strictEqual(jsonInfo.info?.contentModel, "json", "jsonInfo contentModel failed");
@@ -102,7 +105,6 @@ suite('WikimediaFunction Core TestSuite', () => {
 
 import { parseArgs } from '../../export_command/uri_function/uri';
 suite('URIFunction URI TestSuite', () => {
-
     test('Parse Test', () => {
 
         // Arrange
@@ -181,5 +183,191 @@ suite('CiteFunction Web TestSuite', () => {
         assert.strictEqual(nOnlyArgStr, content + content, "no only arg failed");
         assert.strictEqual(nBothInStr, "", "no both in falid");
         assert.strictEqual(nBothOutStr, content, "no both out failed");
+    });
+});
+
+import {
+    BWikiApiClient,
+    BWikiApiError,
+    BWikiBlockedError,
+    BWikiSessionExpiredError,
+    ResponseLike,
+} from '../../bwiki/api';
+import { buildSiteUrls, extractSessdata, inferSiteFromUri, normalizeSiteCode, resolveSiteLocation } from '../../bwiki/site';
+import { parseLegacyUri } from '../../bwiki/legacyUri';
+import { extractPageInfoSite } from '../../bwiki/pageInfo';
+
+function fakeResponse(status: number, body: unknown): ResponseLike {
+    return {
+        ok: status >= 200 && status < 300,
+        status,
+        headers: {
+            get: (): string | null => null,
+            getSetCookie: (): string[] => [],
+        },
+        text: async (): Promise<string> => typeof body === 'string' ? body : JSON.stringify(body),
+    };
+}
+
+function fakeClient(body: unknown, status = 200): BWikiApiClient {
+    return new BWikiApiClient({
+        apiUrl: 'https://wiki.biligame.com/tools/api.php',
+        articleBase: 'https://wiki.biligame.com/tools/',
+        site: 'tools',
+        requestIntervalMs: 0,
+        sleepImpl: async (): Promise<void> => undefined,
+        fetchImpl: async (): Promise<ResponseLike> => fakeResponse(status, body),
+    });
+}
+
+suite('BWiki Site TestSuite', () => {
+    test('Normalize and build site URLs', () => {
+        assert.strictEqual(normalizeSiteCode('Arknights'), 'arknights');
+        assert.strictEqual(normalizeSiteCode('/genshin/'), 'genshin');
+        assert.strictEqual(normalizeSiteCode('https://wiki.biligame.com/tools/'), 'tools');
+        assert.strictEqual(normalizeSiteCode('api.php'), undefined);
+        assert.strictEqual(normalizeSiteCode('bad site'), undefined);
+
+        const location = resolveSiteLocation({ site: 'tools' });
+        assert.deepStrictEqual(buildSiteUrls(location), {
+            apiUrl: 'https://wiki.biligame.com/tools/api.php',
+            articleBase: 'https://wiki.biligame.com/tools/',
+        });
+    });
+
+    test('Extract SESSDATA', () => {
+        assert.strictEqual(extractSessdata('abc%2Cdef'), 'abc%2Cdef');
+        assert.strictEqual(extractSessdata('SESSDATA=abc%2Cdef'), 'abc%2Cdef');
+        assert.strictEqual(extractSessdata('Cookie: SESSDATA=abc%2Cdef; bili_jct=xyz'), 'abc%2Cdef');
+        assert.strictEqual(extractSessdata('bad value'), undefined);
+    });
+
+    /* eslint-disable @typescript-eslint/naming-convention -- URI parameter names are fixed by the gadget. */
+    test('Infer a site from gadget URI parameters', () => {
+        assert.strictEqual(inferSiteFromUri({ APIPath: '/arknights/api.php' }), 'arknights');
+        assert.strictEqual(inferSiteFromUri({ SiteHost: 'wiki.biligame.com/arknights' }), 'arknights');
+        assert.strictEqual(inferSiteFromUri({
+            SiteHost: 'wiki.biligame.com',
+            APIPath: '/genshin/api.php',
+        }), 'genshin');
+        assert.strictEqual(inferSiteFromUri({ PageURL: 'https://wiki.biligame.com/tools/首页' }), 'tools');
+        assert.strictEqual(inferSiteFromUri({ ArticlePath: '/skyrim/' }), 'skyrim');
+        assert.strictEqual(inferSiteFromUri({ SiteHost: 'en.wikipedia.org', APIPath: '/w/api.php' }), undefined);
+    });
+    /* eslint-enable @typescript-eslint/naming-convention */
+});
+
+suite('BWiki PageInfo Context TestSuite', () => {
+    test('Only reports a valid PAGE_INFO site', () => {
+        assert.strictEqual(
+            extractPageInfoSite('<%-- [PAGE_INFO]\n    site = #sky#\n[END_PAGE_INFO] --%>'),
+            'sky',
+        );
+        assert.strictEqual(
+            extractPageInfoSite('<%-- [PAGE_INFO]\n    site = #bad site#\n[END_PAGE_INFO] --%>'),
+            undefined,
+        );
+        assert.strictEqual(extractPageInfoSite('no page info here'), undefined);
+    });
+});
+
+suite('BWiki Legacy URI TestSuite', () => {    test('Only accepts BWiki legacy Wikitext URIs', () => {
+        const edit = parseLegacyUri('vscode://rowewilsonfrederiskholme.wikitext/PullPage?Title=首页&Site=arknights');
+        assert.notStrictEqual(edit, undefined);
+        assert.strictEqual(edit?.action, 'edit');
+        assert.strictEqual(edit?.site, 'arknights');
+        assert.strictEqual(decodeURIComponent(edit?.query ?? ''), 'Title=首页&Site=arknights');
+
+        const view = parseLegacyUri(
+            'vscode-insiders://rowewilsonfrederiskholme.wikitext/ViewPage?Page=首页'
+            + '&SiteHost=wiki.biligame.com&APIPath=/tools/api.php',
+        );
+        assert.strictEqual(view?.action, 'view');
+        assert.strictEqual(view?.site, 'tools');
+
+        assert.strictEqual(parseLegacyUri('vscode://rowewilsonfrederiskholme.wikitext/PullPage?Title=Foo'), undefined);
+        assert.strictEqual(parseLegacyUri(
+            'vscode://rowewilsonfrederiskholme.wikitext/PullPage?Title=Foo'
+            + '&SiteHost=en.wikipedia.org&APIPath=/w/api.php',
+        ), undefined);
+        assert.strictEqual(parseLegacyUri('vscode://someone.else/PullPage?Site=tools'), undefined);
+        assert.strictEqual(parseLegacyUri('vscode://rowewilsonfrederiskholme.wikitext/Unknown?Site=tools'), undefined);
+    });
+});
+
+suite('BWiki API Client TestSuite', () => {    test('Detects an EdgeOne block', async () => {
+        const client = fakeClient('<html>challenge</html>', 567);
+        await assert.rejects(client.request({ action: 'query' }), BWikiBlockedError);
+    });
+
+    test('Surfaces MediaWiki errors', async () => {
+        const client = fakeClient({ error: { code: 'badtoken', info: 'Invalid CSRF token.' } });
+        await assert.rejects(client.request({ action: 'query' }), (error: unknown): boolean =>
+            error instanceof BWikiApiError && error.code === 'badtoken');
+    });
+
+    test('Rejects an anonymous user for writes', async () => {
+        const client = fakeClient({ query: { userinfo: { id: 0, name: '1.2.3.4', anon: '' } } });
+        await assert.rejects(client.assertUser(), BWikiSessionExpiredError);
+    });
+
+    test('Rejects an anonymous CSRF token', async () => {
+        const client = fakeClient({ query: { tokens: { csrftoken: '+\\' } } });
+        await assert.rejects(client.getCsrfToken(), BWikiSessionExpiredError);
+    });
+
+    test('Reads an authenticated CSRF token', async () => {
+        const client = fakeClient({ query: { tokens: { csrftoken: 'abc+\\' } } });
+        assert.strictEqual(await client.getCsrfToken(), 'abc+\\');
+    });
+
+    test('Posts form-encoded data', async () => {
+        let captured: RequestInit | undefined;
+        const client = new BWikiApiClient({
+            apiUrl: 'https://wiki.biligame.com/tools/api.php',
+            requestIntervalMs: 0,
+            sleepImpl: async (): Promise<void> => undefined,
+            fetchImpl: async (_url: string, init?: RequestInit): Promise<ResponseLike> => {
+                captured = init;
+                return fakeResponse(200, { edit: { result: 'Success' } });
+            },
+        });
+        await client.request({ action: 'edit', assert: 'user' }, { method: 'POST' });
+        const headers = captured?.headers as Record<string, string> | undefined;
+        assert.strictEqual(headers?.['Content-Type'], 'application/x-www-form-urlencoded');
+        assert.match(String(captured?.body), /action=edit/);
+        assert.match(String(captured?.body), /assert=user/);
+    });
+
+    test('Reads siteinfo', async () => {
+        const client = fakeClient({
+            query: {
+                general: {
+                    sitename: 'ToolsWIKI_BWIKI',
+                    generator: 'MediaWiki 1.37.0',
+                    articlepath: '/tools/$1',
+                    scriptpath: '/tools',
+                    server: 'https://wiki.biligame.com',
+                },
+            },
+        });
+        const info = await client.getSiteInfo();
+        assert.strictEqual(info.sitename, 'ToolsWIKI_BWIKI');
+        assert.strictEqual(info.generator, 'MediaWiki 1.37.0');
+    });
+});
+
+import * as vscode from 'vscode';
+suite('BWiki Extension Activation TestSuite', () => {
+    test('Activates and registers the bwiki commands', async () => {
+        const extension = vscode.extensions.getExtension('haihe8177.wikitext-bwiki');
+        assert.ok(extension, 'The BWiki extension should be discoverable.');
+        await extension.activate();
+        assert.strictEqual(extension.isActive, true);
+
+        const commands = await vscode.commands.getCommands(true);
+        assert.ok(commands.includes('bwiki.switchWiki'));
+        assert.ok(commands.includes('bwiki.statusMenu'));
+        assert.ok(commands.includes('bwiki.restartLsp'));
     });
 });

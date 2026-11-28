@@ -11,6 +11,10 @@ language-configuration.json
 node_modules/
 .pnp.*
 .yarn/*
+.corepack/
+.yarn-cache/
+.yarn-global/
+.tmp/
 !.yarn/patches
 !.yarn/plugins
 !.yarn/releases

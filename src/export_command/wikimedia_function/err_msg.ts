@@ -4,14 +4,29 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
-import { instanceOfMWError } from '../../interface_definition/api_interface/commonInterface';
+import {
+    isBWikiApiError,
+    isBWikiBlockedError,
+    isBWikiSessionExpiredError,
+} from '../../bwiki/api';
 
 export function showMWErrorMessage(name: string, error: unknown, moreInfo = ''): void {
-    if (instanceOfMWError(error)) {
-        vscode.window.showErrorMessage(`ErrorCode: ${error.code}; ErrorInfo: ${error.info}; ${moreInfo}`.trim());
-    } else if (error instanceof Error) {
-        vscode.window.showErrorMessage(`ErrorName: ${error.name}; ErrorMessage: ${error.message}; ${moreInfo}`.trim());
-    } else {
-        vscode.window.showErrorMessage(`${name} ERROR: ${JSON.stringify(error)}; ${moreInfo}`.trim());
+    const suffix = moreInfo.trim() ? ` ${moreInfo.trim()}` : '';
+    if (isBWikiBlockedError(error)) {
+        vscode.window.showWarningMessage(`${error.message}${suffix}`);
+        return;
     }
+    if (isBWikiSessionExpiredError(error)) {
+        vscode.window.showErrorMessage(`${error.message}${suffix}`);
+        return;
+    }
+    if (isBWikiApiError(error)) {
+        vscode.window.showErrorMessage(`BWiki API 错误（${error.code}）：${error.info}${suffix}`);
+        return;
+    }
+    if (error instanceof Error) {
+        vscode.window.showErrorMessage(`BWiki 错误（${name}）：${error.message}${suffix}`);
+        return;
+    }
+    vscode.window.showErrorMessage(`BWiki 错误（${name}）：${JSON.stringify(error)}${suffix}`);
 }
