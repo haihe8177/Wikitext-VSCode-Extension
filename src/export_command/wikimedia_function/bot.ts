@@ -12,6 +12,12 @@ export function loginFactory() {
     };
 }
 
+export function loginQrFactory() {
+    return async function loginQr(): Promise<void> {
+        await getBWikiSession().loginWithQr(true);
+    };
+}
+
 export function logoutFactory() {
     return async function logout(): Promise<void> {
         await getBWikiSession().logout();

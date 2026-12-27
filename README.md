@@ -10,9 +10,9 @@
 
 它在保留 Wikitext 语法高亮、预览、拉取/发布页面等能力的同时，针对 BWiki 做了这些改造：
 
-- **SESSDATA 登录**：不再使用用户名/密码，改为粘贴 bilibili 的 `SESSDATA` Cookie 登录，凭据保存在 VS Code 的 `SecretStorage` 中，不写入设置文件。
+- **扫码 / SESSDATA 登录**：支持使用哔哩哔哩 App 扫描 VS Code 内的二维码登录，也可粘贴 bilibili 的 `SESSDATA` Cookie。凭据保存在 VS Code 的 `SecretStorage` 中，不写入设置文件。
 - **多子站切换**：一份 SESSDATA 覆盖整个 BWiki 农场，可在 `arknights`、`genshin`、`tools` 等子站之间随时切换，当前子站显示在状态栏；URI 的 `Site` 参数和页面 `PAGE_INFO` 中记录的 `site` 也会自动切换。
-- **会话保活**：默认每 10 分钟自动校验登录状态并刷新会话，长时间编辑时登录态不会悄悄失效；可配置间隔或关闭。
+- **按需校验会话**：不再后台定时保活；只有执行需要登录的操作、手动校验会话或登录时才会请求 BWiki，启动扩展和切换子站不会发起会话校验请求。
 - **EdgeOne 友好**：请求串行化，默认间隔 1 秒；识别 HTTP 567/514 风控响应并进入冷却，避免越试越封。
 - **WikiParser 对接**：与 [WikiParser Language Server](https://marketplace.visualstudio.com/items?itemName=Bhsd.vscode-extension-wikiparser) 扩展正常协作，并在切换子站时同步 `wikiparser.articlePath`。
 
@@ -39,11 +39,11 @@
 
 1. 安装本扩展，并用 VS Code 打开任意 `.wiki` / `.wikitext` 文件。
 2. 执行命令 **BWiki: 切换子站**，选择或输入目标子站（例如 `arknights`）。也可以直接在设置中修改 `bwiki.site`。
-3. 执行命令 **BWiki: 登录（SESSDATA）**，粘贴 SESSDATA。状态栏应显示当前子站和用户名。
+3. 执行命令 **BWiki: 扫码登录**，使用哔哩哔哩 App 扫描二维码并确认；也可以执行 **BWiki: 登录（SESSDATA）** 手动粘贴 Cookie。状态栏应显示当前子站和用户名。
 4. 执行 **BWiki: 拉取页面到编辑器** 获取页面源码；编辑后执行 **BWiki: 发布编辑到 BWiki** 保存。发布时标题直接取自 `PAGE_INFO`，只询问编辑摘要（默认为空）。
 5. 按 `Ctrl+Shift+Alt+V` 打开当前编辑内容的预览。
 
-状态栏的 `$(globe) <子站>` 项会显示登录状态，点击可打开 BWiki 菜单（切换子站、登录/退出、立即校验会话、重启 LSP、查看日志）。
+状态栏的 `$(globe) <子站>` 项仅在当前文档的 `PAGE_INFO` 含有效 `site` 时显示，点击可打开 BWiki 菜单（切换子站、扫码/粘贴登录、退出、立即校验会话、重启 LSP、查看日志）。
 
 ## PAGE_INFO 与子站绑定
 
@@ -68,7 +68,16 @@
 - 从浏览器/脚本通过 URI 打开页面时，`Site=` 参数会立即切换并持久化当前子站。
 - `site` 只记录代号；完整地址为 `https://wiki.biligame.com/<site>/`。
 
-## 获取 SESSDATA
+## 登录方式
+
+### 扫码登录（推荐）
+
+1. 执行命令 **BWiki: 扫码登录**（或点击状态栏菜单中的“扫码登录”）。
+2. VS Code 中会打开二维码页面，使用哔哩哔哩 App 扫码并在手机上确认。
+3. 登录成功后，SESSDATA 会写入 VS Code 的 `SecretStorage`，二维码页面自动关闭。
+4. 二维码约 3 分钟内有效；关闭二维码页面即可取消登录。
+
+### 粘贴 SESSDATA
 
 1. 在浏览器中登录 [BWiki](https://wiki.biligame.com)。
 2. 按 `F12` 打开开发者工具，进入 **Application / 存储 → Cookies → https://wiki.biligame.com**。
@@ -77,13 +86,12 @@
 
 > **安全提示**：SESSDATA 等同于账号密码，请勿提交到代码仓库、截图或分享给他人。本扩展只把它保存在 VS Code 的 SecretStorage 中；设置项 `bwiki.*` 中不包含任何凭据。退出登录会删除本地保存的凭据。
 
-## 会话保活
+## 会话校验
 
-- 默认每 **10 分钟** 调用一次 `action=query&meta=userinfo` 校验会话，并让 BWiki 刷新会话 Cookie。
-- 间隔由 `bwiki.keepAlive.intervalMinutes` 控制（1–1440 分钟），可用 `bwiki.keepAlive.enabled` 关闭。
+- 扩展启动时不会后台校验会话；只有执行需要登录的操作、登录时或手动执行 **BWiki: 校验登录会话** 时才会请求 `action=query&meta=userinfo`。
+- 切换子站、修改配置和打开预览不会触发会话校验请求。
 - 校验失败会区分“登录失效”和“网络/风控故障”，不会因临时网络错误误报登录失效。
 - BWiki 轮换 `SESSDATA` 时会自动把新值写回 SecretStorage。
-- 命令 **BWiki: 校验会话 / 保活状态** 可立即手动校验。
 
 ## 命令
 
@@ -91,9 +99,10 @@
 | --- | --- |
 | `bwiki.getPreview` | 预览当前编辑器内容 |
 | `bwiki.login` | 粘贴 SESSDATA 登录 |
+| `bwiki.loginQr` | 扫码登录 |
 | `bwiki.logout` | 删除本地 SESSDATA 并退出 |
 | `bwiki.switchWiki` | 切换 BWiki 子站 |
-| `bwiki.checkSession` | 立即校验会话 / 保活状态 |
+| `bwiki.checkSession` | 立即校验登录会话 |
 | `bwiki.openLegacyUri` | 手动打开旧版 Wikitext URI（仅 BWiki） |
 | `bwiki.readPage` | 按页面名拉取页面到编辑器 |
 | `bwiki.writePage` | 把当前编辑器内容发布到 BWiki |
@@ -113,8 +122,6 @@
 | `bwiki.host` | `wiki.biligame.com` | 农场域名，通常无需修改 |
 | `bwiki.transferProtocol` | `https://` | API 传输协议 |
 | `bwiki.autoLogin` | `Ask me` | 需要登录时的提示方式 |
-| `bwiki.keepAlive.enabled` | `true` | 是否启用会话保活 |
-| `bwiki.keepAlive.intervalMinutes` | `10` | 保活间隔（分钟） |
 | `bwiki.requestIntervalMs` | `1000` | 两次 API 请求的最小间隔（毫秒） |
 | `bwiki.redirects` | `true` | 拉取页面时自动跟随重定向 |
 | `bwiki.enableJavascript` | `false` | 预览器启用 JavaScript |

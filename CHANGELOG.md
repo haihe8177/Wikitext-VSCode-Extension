@@ -5,6 +5,18 @@ All notable changes to the "Wikitext" extension will be documented in this file.
 
 (The version marked with an asterisk(\*) means that the version has been adjusted internally and has not been released.)<!-- http://keepachangelog.com/ -->
 
+## [0.1.2] - 2026-12-27
+
+### Added
+
+- QR-code login through the bilibili passport service, available from **BWiki: 扫码登录**, the status bar menu, and the login-method picker (`bwiki.loginQr`).
+- The login prompt now lets you choose between QR login and pasting SESSDATA.
+
+### Changed
+
+- SESSDATA is validated only when it is used: removed the startup check, sub-site/config-change checks, and the background keep-alive timer. Signing in, write operations, and the manual check command still validate the session.
+- Removed the `bwiki.keepAlive.enabled` and `bwiki.keepAlive.intervalMinutes` settings.
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed

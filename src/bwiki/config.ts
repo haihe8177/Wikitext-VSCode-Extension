@@ -66,16 +66,6 @@ export function getRequestIntervalMs(): number {
     return Math.min(10000, Math.max(250, Math.round(value)));
 }
 
-export function getKeepAliveSettings(): { enabled: boolean; intervalMinutes: number } {
-    const configuration = getBWikiConfiguration();
-    const enabled = configuration.get<boolean>('keepAlive.enabled') ?? true;
-    const raw = configuration.get<number>('keepAlive.intervalMinutes');
-    const intervalMinutes = typeof raw === 'number' && Number.isFinite(raw)
-        ? Math.min(1440, Math.max(1, Math.round(raw)))
-        : 10;
-    return { enabled, intervalMinutes };
-}
-
 export function getAutoLoginMode(): AutoLoginMode {
     const value = getBWikiConfiguration().get<string>('autoLogin');
     switch (value) {

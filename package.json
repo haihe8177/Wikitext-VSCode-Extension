@@ -1,8 +1,8 @@
 {
   "name": "bwiki-wikitext",
   "displayName": "BWiki Wikitext",
-  "description": "Wikitext editing support for BWiki (wiki.biligame.com) with SESSDATA sign-in, sub-site switching, session keep-alive and WikiParser Language Server integration. Installs alongside the original Wikitext extension without ID, command or setting conflicts.",
-  "version": "0.1.1",
+  "description": "Wikitext editing support for BWiki (wiki.biligame.com) with QR code and SESSDATA sign-in, sub-site switching, on-demand session validation and WikiParser Language Server integration. Installs alongside the original Wikitext extension without ID, command or setting conflicts.",
+  "version": "0.1.2",
   "publisher": "haihe8177",
   "license": "SEE LICENSE IN LICENSE.txt",
   "author": {
@@ -58,6 +58,11 @@
         "category": "BWiki"
       },
       {
+        "command": "bwiki.loginQr",
+        "title": "扫码登录",
+        "category": "BWiki"
+      },
+      {
         "command": "bwiki.logout",
         "title": "退出 BWiki 登录",
         "category": "BWiki"
@@ -70,7 +75,7 @@
       },
       {
         "command": "bwiki.checkSession",
-        "title": "校验会话 / 保活状态",
+        "title": "校验登录会话",
         "category": "BWiki",
         "icon": "$(sync)"
       },
@@ -137,6 +142,10 @@
         },
         {
           "command": "bwiki.login",
+          "group": "navigation"
+        },
+        {
+          "command": "bwiki.loginQr",
           "group": "navigation"
         },
         {
@@ -282,25 +291,11 @@
               "Ask me"
             ],
             "enumDescriptions": [
-              "需要登录时直接弹出 SESSDATA 输入框",
-              "需要登录时只提示，不弹出输入框",
+              "需要登录时选择登录方式（扫码或 SESSDATA）",
+              "需要登录时只提示，不弹出登录方式选择",
               "需要登录时询问是否登录"
             ],
-            "description": "当操作需要登录而当前没有有效会话时，是否提示输入 SESSDATA。"
-          },
-          "bwiki.keepAlive.enabled": {
-            "order": 1,
-            "type": "boolean",
-            "default": true,
-            "description": "会话保活：定期用当前 SESSDATA 校验登录状态并刷新 BWiki 会话，避免长时间编辑时登录态悄然失效。"
-          },
-          "bwiki.keepAlive.intervalMinutes": {
-            "order": 2,
-            "type": "number",
-            "default": 10,
-            "minimum": 1,
-            "maximum": 1440,
-            "description": "会话保活的间隔（分钟）。"
+            "description": "当操作需要登录而当前没有有效会话时，是否提示登录。"
           }
         }
       },
@@ -448,7 +443,8 @@
   "dependencies": {
     "cheerio": "^1.2.0",
     "luxon": "^2.5.2",
-    "node-fetch": "^2.6.5"
+    "node-fetch": "^2.6.5",
+    "qrcode": "^1.5.4"
   },
   "resolutions": {
     "form-data@npm:~2.3.2": "npm:^2.5.4",

@@ -16,7 +16,6 @@ import {
     getAutoLoginMode,
     getConfiguredSite,
     getCurrentSiteLocation,
-    getKeepAliveSettings,
     getLocationForSite,
     getRequestIntervalMs,
     persistSite,
@@ -29,6 +28,8 @@ import {
     resolveSiteLocation,
 } from './site';
 import { extractPageInfoSite } from './pageInfo';
+import { generateBWikiQrCode, pollBWikiQrCode } from './qrLogin';
+import QRCode from 'qrcode';
 
 export interface BWikiSessionSnapshot {
     state: SessionState;
@@ -50,6 +51,10 @@ interface SiteQuickPickItem extends vscode.QuickPickItem {
     custom?: boolean;
 }
 
+interface LoginMethodItem extends vscode.QuickPickItem {
+    method: 'qr' | 'sessdata';
+}
+
 export class BWikiSession implements vscode.Disposable {
     private readonly context: vscode.ExtensionContext;
     private readonly disposables: vscode.Disposable[] = [];
@@ -69,7 +74,6 @@ export class BWikiSession implements vscode.Disposable {
     private checkPromise: Promise<boolean> | undefined;
     private loggingIn = false;
     private switching = false;
-    private keepAliveTimer: ReturnType<typeof setInterval> | undefined;
     private generation = 0;
     private pageInfoSite = false;
     private disposed = false;
@@ -108,12 +112,8 @@ export class BWikiSession implements vscode.Disposable {
         this.state = this.sessdata === undefined ? 'anonymous' : 'unknown';
         this.rebuildClient();
         this.updateStatusBar();
-        this.startKeepAlive();
-        this.log(`Extension activated. site="${this.location.site}", session=${this.state}.`);
+        this.log(`Extension activated. site="${this.location.site}", session=${this.state}. Session validation is deferred until use.`);
         this.refreshPageInfoContext(true);
-        if (this.sessdata !== undefined) {
-            void this.checkSession(false);
-        }
     }
 
     public get site(): string {
@@ -214,39 +214,168 @@ export class BWikiSession implements vscode.Disposable {
                 this.showError('SESSDATA 格式无效，未做任何修改。');
                 return false;
             }
-            const previous = this.sessdata;
-            this.sessdata = candidate;
-            this.rebuildClient();
-            try {
-                const user = await this.client.getUserInfo(true);
-                if (user.anonymous) {
-                    this.sessdata = previous;
-                    this.rebuildClient();
-                    this.showError('SESSDATA 无效或已过期，未做任何修改。');
-                    return false;
-                }
-                await this.context.secrets.store(SECRET_KEY, this.sessdata ?? candidate);
-                this.state = 'authenticated';
-                this.user = user;
-                this.lastCheckedAt = Date.now();
-                this.lastError = undefined;
-                this.startKeepAlive();
-                this.updateStatusBar();
-                this.emitChange();
-                this.log(`Signed in as "${user.name}" (id=${user.id}) on "${this.location.site}".`);
-                if (interactive) {
-                    vscode.window.showInformationMessage(`BWiki 登录成功：${user.name}（用户 ID ${user.id}）。`);
-                }
-                return true;
-            } catch (error) {
-                this.sessdata = previous;
-                this.rebuildClient();
-                this.reportLoginError(error);
-                return false;
-            }
+            return await this.applySessionCandidate(candidate, interactive);
         } finally {
             this.loggingIn = false;
         }
+    }
+
+    /** Starts Bilibili QR-code sign-in and waits until the user scans it. */
+    public async loginWithQr(interactive = true): Promise<boolean> {
+        if (this.loggingIn) {
+            return this.state === 'authenticated';
+        }
+        this.loggingIn = true;
+        try {
+            return await this.performQrLogin(interactive);
+        } finally {
+            this.loggingIn = false;
+        }
+    }
+
+    private async applySessionCandidate(candidate: string, interactive: boolean): Promise<boolean> {
+        const previous = this.sessdata;
+        this.sessdata = candidate;
+        this.rebuildClient();
+        try {
+            const user = await this.client.getUserInfo(true);
+            if (user.anonymous) {
+                this.sessdata = previous;
+                this.rebuildClient();
+                this.showError('SESSDATA 无效或已过期，未做任何修改。');
+                return false;
+            }
+            await this.context.secrets.store(SECRET_KEY, this.sessdata ?? candidate);
+            this.state = 'authenticated';
+            this.user = user;
+            this.lastCheckedAt = Date.now();
+            this.lastError = undefined;
+            this.updateStatusBar();
+            this.emitChange();
+            this.log(`Signed in as "${user.name}" (id=${user.id}) on "${this.location.site}".`);
+            if (interactive) {
+                vscode.window.showInformationMessage(`BWiki 登录成功：${user.name}（用户 ID ${user.id}）。`);
+            }
+            return true;
+        } catch (error) {
+            this.sessdata = previous;
+            this.rebuildClient();
+            this.reportLoginError(error);
+            return false;
+        }
+    }
+
+    private async performQrLogin(interactive: boolean): Promise<boolean> {
+        let qr;
+        try {
+            qr = await generateBWikiQrCode();
+        } catch (error) {
+            this.reportLoginError(error);
+            return false;
+        }
+        let image: string;
+        try {
+            image = await QRCode.toDataURL(qr.url, { errorCorrectionLevel: 'M', margin: 1, width: 280 });
+        } catch (error) {
+            this.showError(`无法生成 BWiki 登录二维码：${error instanceof Error ? error.message : String(error)}`);
+            return false;
+        }
+
+        const panel = vscode.window.createWebviewPanel(
+            'bwiki.loginQr',
+            'BWiki 扫码登录',
+            vscode.ViewColumn.Active,
+            { enableScripts: true, retainContextWhenHidden: true },
+        );
+        let cancelled = false;
+        const disposeListener = panel.onDidDispose((): void => { cancelled = true; });
+        const setStatus = (text: string): void => {
+            if (!cancelled) {
+                void panel.webview.postMessage({ type: 'status', text });
+            }
+        };
+        panel.webview.html = this.renderQrLoginHtml(image, '请使用哔哩哔哩 App 扫描二维码。');
+        this.log(`QR login started for site "${this.location.site}".`);
+
+        const deadline = Date.now() + 180000;
+        let finalMessage = '二维码已失效，请重新运行登录。';
+        try {
+            while (!cancelled && Date.now() < deadline) {
+                await new Promise<void>((resolve: () => void): void => {
+                    setTimeout(resolve, 2000);
+                });
+                if (cancelled) {
+                    break;
+                }
+                let result;
+                try {
+                    result = await pollBWikiQrCode(qr.qrcodeKey);
+                } catch (error) {
+                    const message = error instanceof Error ? error.message : String(error);
+                    this.log(`QR poll failed: ${message}`);
+                    setStatus(`网络错误：${message}`);
+                    continue;
+                }
+                if (result.status === 'waiting' || result.status === 'scanned') {
+                    setStatus(result.message);
+                    continue;
+                }
+                if (result.status === 'success' && result.sessdata !== undefined) {
+                    return await this.applySessionCandidate(result.sessdata, interactive);
+                }
+                finalMessage = result.message;
+                break;
+            }
+            if (!cancelled) {
+                vscode.window.showWarningMessage(finalMessage);
+            }
+            return false;
+        } finally {
+            disposeListener.dispose();
+            if (!cancelled) {
+                panel.dispose();
+            }
+        }
+    }
+
+    private renderQrLoginHtml(qrDataUrl: string, initialStatus: string): string {
+        const nonce = Math.random().toString(36).slice(2);
+        const escape = (value: string): string => value
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BWiki 扫码登录</title>
+    <style>
+        body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 90vh; margin: 0; font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); }
+        h1 { font-size: 1.4em; margin: 0 0 8px; }
+        img { width: 280px; height: 280px; background: #fff; padding: 12px; border-radius: 8px; }
+        #status { margin-top: 16px; font-size: 1.1em; }
+        .hint { opacity: 0.75; margin-top: 8px; }
+    </style>
+</head>
+<body>
+    <h1>BWiki 扫码登录</h1>
+    <img src="${escape(qrDataUrl)}" alt="BWiki 登录二维码">
+    <p id="status">${escape(initialStatus)}</p>
+    <p class="hint">使用哔哩哔哩 App 扫码，并在手机上确认；关闭此页面可取消。</p>
+    <script nonce="${nonce}">
+        const vscode = acquireVsCodeApi();
+        window.addEventListener('message', (event) => {
+            const message = event.data;
+            if (message && message.type === 'status') {
+                document.getElementById('status').textContent = message.text;
+            }
+        });
+    </script>
+</body>
+</html>`;
     }
 
     /** Called by write operations when BWiki reports an invalid session. */
@@ -268,7 +397,6 @@ export class BWikiSession implements vscode.Disposable {
         this.lastCheckedAt = undefined;
         this.client.clearSessionState();
         this.rebuildClient();
-        this.stopKeepAlive();
         this.updateStatusBar();
         this.emitChange();
         this.log('Signed out; the local SESSDATA secret was deleted.');
@@ -296,7 +424,7 @@ export class BWikiSession implements vscode.Disposable {
             this.updateStatusBar();
             this.emitChange();
             if (manual) {
-                vscode.window.showInformationMessage('尚未登录 BWiki，请执行 “BWiki: 登录（SESSDATA）”。');
+                vscode.window.showInformationMessage('尚未登录 BWiki，请执行 “BWiki: 扫码登录” 或 “BWiki: 登录（SESSDATA）”。');
             }
             return false;
         }
@@ -310,9 +438,6 @@ export class BWikiSession implements vscode.Disposable {
             this.user = user;
             this.lastCheckedAt = Date.now();
             this.lastError = undefined;
-            if (this.keepAliveTimer === undefined) {
-                this.startKeepAlive();
-            }
             this.log(`Session check OK: "${user.name}" on "${this.location.site}".`);
             if (manual) {
                 vscode.window.showInformationMessage(`BWiki 会话有效：${user.name}（用户 ID ${user.id}）。`);
@@ -433,9 +558,6 @@ export class BWikiSession implements vscode.Disposable {
         this.updateStatusBar();
         this.emitChange();
         void this.restartLsp();
-        if (this.sessdata !== undefined) {
-            void this.checkSession(false);
-        }
         return true;
     }
 
@@ -499,7 +621,6 @@ export class BWikiSession implements vscode.Disposable {
             return;
         }
         this.disposed = true;
-        this.stopKeepAlive();
         for (const disposable of this.disposables) {
             disposable.dispose();
         }
@@ -556,7 +677,25 @@ export class BWikiSession implements vscode.Disposable {
                 return false;
             }
         }
-        return this.login(true);
+        const selected = await vscode.window.showQuickPick<LoginMethodItem>([
+            {
+                label: '$(device-camera) 扫码登录',
+                description: '使用哔哩哔哩 App 扫描二维码',
+                method: 'qr',
+            },
+            {
+                label: '$(key) 粘贴 SESSDATA',
+                description: '手动粘贴 Cookie 值',
+                method: 'sessdata',
+            },
+        ], {
+            title: 'BWiki 登录',
+            placeHolder: reason,
+        });
+        if (selected === undefined) {
+            return false;
+        }
+        return selected.method === 'qr' ? this.loginWithQr(true) : this.login(true);
     }
 
     private markExpired(reason: string, manual: boolean, notify: boolean): void {
@@ -564,7 +703,6 @@ export class BWikiSession implements vscode.Disposable {
         this.user = undefined;
         this.lastError = reason;
         this.updateStatusBar();
-        this.stopKeepAlive();
         this.log(`Session expired: ${reason}`);
         if (manual) {
             void this.promptForLogin(reason);
@@ -615,42 +753,10 @@ export class BWikiSession implements vscode.Disposable {
             if (siteChanged || endpointChanged) {
                 this.log(`Configuration changed: site="${this.location.site}".`);
                 void this.restartLsp();
-                if (this.sessdata !== undefined) {
-                    void this.checkSession(false);
-                }
             }
-        }
-        if (event.affectsConfiguration('bwiki.keepAlive')) {
-            this.startKeepAlive();
-            this.updateStatusBar();
         }
         if (event.affectsConfiguration('bwiki.wikiparser.enable')) {
             void this.restartLsp();
-        }
-    }
-
-    private startKeepAlive(): void {
-        this.stopKeepAlive();
-        const settings = getKeepAliveSettings();
-        if (!settings.enabled || this.sessdata === undefined || this.state === 'expired') {
-            this.log(`Keep-alive disabled (enabled=${settings.enabled}, hasSessdata=${this.sessdata !== undefined}, state=${this.state}).`);
-            return;
-        }
-        const intervalMs = settings.intervalMinutes * 60 * 1000;
-        this.keepAliveTimer = setInterval((): void => {
-            if (this.checkPromise !== undefined || this.disposed) {
-                return;
-            }
-            this.log('Keep-alive tick.');
-            void this.checkSession(false);
-        }, intervalMs);
-        this.log(`Keep-alive enabled every ${settings.intervalMinutes} minute(s).`);
-    }
-
-    private stopKeepAlive(): void {
-        if (this.keepAliveTimer !== undefined) {
-            clearInterval(this.keepAliveTimer);
-            this.keepAliveTimer = undefined;
         }
     }
 
@@ -675,14 +781,9 @@ export class BWikiSession implements vscode.Disposable {
             : this.state === 'expired'
                 ? '$(warning) 登录已失效'
                 : this.state === 'unknown'
-                    ? (this.lastError === undefined ? '$(sync) 校验中' : '$(warning) 校验失败')
+                    ? (this.lastError === undefined ? '$(clock) 待校验' : '$(warning) 校验失败')
                     : '$(person) 未登录';
         this.statusBar.text = `$(globe) ${this.location.site} ${userLabel}`;
-        const keepAlive = getKeepAliveSettings();
-        const keepAliveActive = keepAlive.enabled && this.sessdata !== undefined && this.state !== 'expired';
-        const keepAliveLabel = keepAliveActive
-            ? `每 ${keepAlive.intervalMinutes} 分钟`
-            : keepAlive.enabled ? '已暂停（未登录或登录失效）' : '已关闭';
         const siteInfo = this.siteInfoCache.get(this.location.site);
         const tooltip = new vscode.MarkdownString();
         tooltip.isTrusted = false;
@@ -694,7 +795,7 @@ export class BWikiSession implements vscode.Disposable {
         tooltip.appendMarkdown(`**账号：** ${this.state === 'authenticated' && this.user !== undefined
             ? `${this.user.name}（ID ${this.user.id}）`
             : this.state === 'expired' ? '登录已失效' : '未登录'}\n\n`);
-        tooltip.appendMarkdown(`**会话保活：** ${keepAliveLabel}\n\n`);
+        tooltip.appendMarkdown('**会话校验：** 仅在需要登录的操作或手动校验时进行\n\n');
         tooltip.appendMarkdown(`**上次校验：** ${this.lastCheckedAt === undefined ? '尚未校验' : new Date(this.lastCheckedAt).toLocaleString()}\n\n`);
         if (this.lastError !== undefined) {
             tooltip.appendMarkdown(`**最近错误：** ${this.lastError}\n\n`);

@@ -5,7 +5,7 @@
 
 import * as vscode from 'vscode';
 import { getPageViewFactory, getPreviewFactory, refreshCurrentPageViewFactory } from './export_command/wikimedia_function/view';
-import { loginFactory, logoutFactory } from './export_command/wikimedia_function/bot';
+import { loginFactory, loginQrFactory, logoutFactory } from './export_command/wikimedia_function/bot';
 import { closeEditorFactory, postPageFactory, pullPageFactory } from './export_command/wikimedia_function/page';
 import { baseUriProcess } from './export_command/uri_function/uri';
 import { addWebCiteFactory } from './export_command/cite_function/web';
@@ -25,6 +25,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const commandRegistrar = new WikitextCommandRegistrar(context, false);
     // BWiki session
     commandRegistrar.register('login', loginFactory);
+    commandRegistrar.register('loginQr', loginQrFactory);
     commandRegistrar.register('logout', logoutFactory);
     commandRegistrar.register('switchWiki', switchWikiFactory);
     commandRegistrar.register('checkSession', checkSessionFactory);

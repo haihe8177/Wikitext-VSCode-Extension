@@ -8,7 +8,7 @@ import { handleLegacyUriString } from '../export_command/uri_function/uri';
 import { getBWikiSession } from './session';
 
 interface MenuItem extends vscode.QuickPickItem {
-    action: 'switch' | 'login' | 'logout' | 'check' | 'restartLsp' | 'output';
+    action: 'switch' | 'login' | 'loginQr' | 'logout' | 'check' | 'restartLsp' | 'output';
 }
 
 export function switchWikiFactory() {
@@ -65,11 +65,18 @@ export function statusMenuFactory() {
                 action: 'logout',
             });
         } else {
-            items.push({
-                label: '$(sign-in) 登录（SESSDATA）…',
-                description: snapshot.state === 'expired' ? '登录已失效' : '未登录',
-                action: 'login',
-            });
+            items.push(
+                {
+                    label: '$(device-camera) 扫码登录…',
+                    description: snapshot.state === 'expired' ? '登录已失效' : '未登录',
+                    action: 'loginQr',
+                },
+                {
+                    label: '$(key) 登录（SESSDATA）…',
+                    description: '手动粘贴 Cookie 值',
+                    action: 'login',
+                },
+            );
         }
         items.push(
             {
@@ -99,6 +106,9 @@ export function statusMenuFactory() {
                 break;
             case 'login':
                 await vscode.commands.executeCommand('bwiki.login');
+                break;
+            case 'loginQr':
+                await vscode.commands.executeCommand('bwiki.loginQr');
                 break;
             case 'logout':
                 await vscode.commands.executeCommand('bwiki.logout');

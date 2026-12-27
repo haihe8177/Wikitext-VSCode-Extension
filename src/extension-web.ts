@@ -20,6 +20,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const commandRegister = new WikitextCommandRegistrar(context, true);
     // BWiki session
     commandRegister.register('login', showUnsupportedMessageFactory);
+    commandRegister.register('loginQr', showUnsupportedMessageFactory);
     commandRegister.register('logout', showUnsupportedMessageFactory);
     commandRegister.register('switchWiki', showUnsupportedMessageFactory);
     commandRegister.register('checkSession', showUnsupportedMessageFactory);

@@ -196,6 +196,7 @@ import {
 import { buildSiteUrls, extractSessdata, inferSiteFromUri, normalizeSiteCode, resolveSiteLocation } from '../../bwiki/site';
 import { parseLegacyUri } from '../../bwiki/legacyUri';
 import { extractPageInfoSite } from '../../bwiki/pageInfo';
+import { generateBWikiQrCode, pollBWikiQrCode } from '../../bwiki/qrLogin';
 
 function fakeResponse(status: number, body: unknown): ResponseLike {
     return {
@@ -268,6 +269,56 @@ suite('BWiki PageInfo Context TestSuite', () => {
             undefined,
         );
         assert.strictEqual(extractPageInfoSite('no page info here'), undefined);
+    });
+});
+
+suite('BWiki QR Login TestSuite', () => {
+    function qrResponse(body: unknown, setCookies: string[] = []): ResponseLike {
+        return {
+            ok: true,
+            status: 200,
+            headers: {
+                get: (name: string): string | null =>
+                    name.toLowerCase() === 'set-cookie' ? setCookies.join(', ') : null,
+                getSetCookie: (): string[] => setCookies,
+            },
+            text: async (): Promise<string> => JSON.stringify(body),
+        };
+    }
+
+    test('Creates a QR code and reads the passport key', async () => {
+        const qr = await generateBWikiQrCode(async () => qrResponse({
+            code: 0,
+            data: {
+                url: 'https://account.bilibili.com/h5/account-h5/auth/scan-web?qrcode_key=key',
+                qrcode_key: 'key',
+            },
+        }));
+        assert.strictEqual(qr.qrcodeKey, 'key');
+        assert.ok(qr.url.includes('qrcode_key=key'));
+    });
+
+    test('Reads SESSDATA from the QR success response', async () => {
+        const result = await pollBWikiQrCode('key', async () => qrResponse({
+            code: 0,
+            data: { code: 0, url: '' },
+        }, ['SESSDATA=abc%2Cdef; Path=/; Domain=.biligame.com']));
+        assert.strictEqual(result.status, 'success');
+        assert.strictEqual(result.sessdata, 'abc%2Cdef');
+    });
+
+    test('Reports waiting and expired QR states', async () => {
+        const waiting = await pollBWikiQrCode('key', async () => qrResponse({
+            code: 0,
+            data: { code: 86101, message: '未扫码' },
+        }));
+        assert.strictEqual(waiting.status, 'waiting');
+
+        const expired = await pollBWikiQrCode('key', async () => qrResponse({
+            code: 0,
+            data: { code: 86038, message: '二维码已失效' },
+        }));
+        assert.strictEqual(expired.status, 'expired');
     });
 });
 
