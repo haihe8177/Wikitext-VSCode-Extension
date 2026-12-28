@@ -12,6 +12,10 @@ All notable changes to the "Wikitext" extension will be documented in this file.
 - Merged upstream's improved wikitext heading grammar: heading delimiters (`=`) now use a separate punctuation scope, and nested syntax and trailing comments in headings are highlighted correctly.
 - Updated development dependencies with security fixes: `node-forge` 1.4.3 → 1.4.4, `cross-spawn` 7.0.6 → 7.1.2, and `terser` 5.47.1 → 5.51.4.
 
+### Fixed
+
+- Matched the Marketplace publisher ID casing (`Haihe8177`) so Marketplace Trusted Publishing can exchange the OIDC token and publish the extension.
+
 ## [0.1.2] - 2026-12-27
 
 ### Added
