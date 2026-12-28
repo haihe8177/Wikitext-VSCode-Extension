@@ -2,7 +2,7 @@
   "name": "bwiki-wikitext",
   "displayName": "BWiki Wikitext",
   "description": "Wikitext editing support for BWiki (wiki.biligame.com) with QR code and SESSDATA sign-in, sub-site switching, on-demand session validation and WikiParser Language Server integration. Installs alongside the original Wikitext extension without ID, command or setting conflicts.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "haihe8177",
   "license": "SEE LICENSE IN LICENSE.txt",
   "author": {
