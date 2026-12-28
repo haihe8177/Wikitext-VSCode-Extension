@@ -19,8 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Required for GitHub Actions OIDC (Marketplace Trusted Publishing).
+      id-token: write
     env:
-      VSCE_PAT: ${{ secrets.VSCE_PAT }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
       - name: Checkout repository
@@ -36,8 +37,18 @@ jobs:
 
       - name: Install dependencies and global tools
         run: |
-          npm install -g semver ovsx
+          npm install -g semver ovsx @vscode/vsce@latest
           yarn install --immutable
+
+      - name: Verify tag matches package.json
+        if: ${{ startsWith(github.ref, 'refs/tags/bwiki-v') }}
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#bwiki-v}"
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "Tag version $TAG_VERSION does not match package.json version $PKG_VERSION" >&2
+            exit 1
+          fi
 
       - name: Test
         run: xvfb-run -a yarn test
@@ -45,7 +56,7 @@ jobs:
       - name: Package VSIX
         run: |
           yarn package
-          echo "VSIX_FILE=$(ls *.vsix | head -n 1)" >> $GITHUB_ENV
+          echo "VSIX_FILE=$(ls -t *.vsix | head -n 1)" >> $GITHUB_ENV
 
       - name: Prepare release notes
         if: ${{ startsWith(github.ref, 'refs/tags/bwiki-v') }}
@@ -54,21 +65,22 @@ jobs:
           awk -v ver="$VERSION" 'index($0, "## [" ver "]") == 1 {flag=1; next} /^## \[/ {flag=0} flag' CHANGELOG.md > release-notes.md
           if ! [ -s release-notes.md ]; then echo "See CHANGELOG.md." > release-notes.md; fi
 
-      # Marketplace publishing is optional: a tag should still produce a
-      # GitHub release when VSCE_PAT/OVSX_PAT are not configured.
-      - name: Publish to VSCE
-        if: ${{ success() && startsWith(github.ref, 'refs/tags/bwiki-v') && env.VSCE_PAT != '' }}
-        run: yarn exec vsce publish --packagePath ${{ env.VSIX_FILE }}
+      # VS Code Marketplace uses Trusted Publishing (OIDC), so no PAT secret is
+      # needed. Register this workflow under the publisher's Trusted Publishing
+      # page; the workflow filename below must match the registered policy.
+      - name: Publish to VS Code Marketplace
+        if: ${{ success() && startsWith(github.ref, 'refs/tags/bwiki-v') }}
+        run: vsce publish --oidc --packagePath "${{ env.VSIX_FILE }}"
 
-      - name: Publish to OVSX
+      - name: Publish to Open VSX
         if: ${{ success() && startsWith(github.ref, 'refs/tags/bwiki-v') && env.OVSX_PAT != '' }}
-        run: ovsx publish ${{ env.VSIX_FILE }}
+        run: ovsx publish "${{ env.VSIX_FILE }}"
 
       - name: Create GitHub Release
         if: ${{ success() && startsWith(github.ref, 'refs/tags/bwiki-v') }}
         uses: softprops/action-gh-release@v2
         with:
-          name: "Wikitext for BWiki ${{ github.ref_name }}"
+          name: "BWiki Wikitext ${{ github.ref_name }}"
           body_path: release-notes.md
           files: ${{ env.VSIX_FILE }}
         env:
